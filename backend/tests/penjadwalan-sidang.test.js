@@ -565,11 +565,13 @@ describe("Penjadwalan Sidang - Skema Capstone & Validasi Konflik", () => {
       expect(mapped.isInfoPenjadwalanReaded).toBe(true);
       expect(mapped.createdAt).toBeUndefined();
       expect(mapped.updatedAt).toBeUndefined();
-      expect(mapped.mahasiswa).toEqual({
-        name: "Ahmad",
-        nim: null,
-        studyProgram: null,
-      });
+      expect(mapped.mahasiswa).toEqual([
+        {
+          name: "Ahmad",
+          nim: null,
+          studyProgram: null,
+        },
+      ]);
     });
 
     it("harus mengembalikan null jika item bernilai falsy", () => {
@@ -586,9 +588,6 @@ describe("Penjadwalan Sidang - Skema Capstone & Validasi Konflik", () => {
     });
 
     it("harus menerapkan filter search dan sort newest secara default", async () => {
-      const countSpy = vi
-        .spyOn(prisma.sidangRegistration, "count")
-        .mockResolvedValue(1);
       const findManySpy = vi
         .spyOn(prisma.sidangRegistration, "findMany")
         .mockResolvedValue([]);
@@ -602,7 +601,7 @@ describe("Penjadwalan Sidang - Skema Capstone & Validasi Konflik", () => {
         take: 10,
       });
 
-      expect(countSpy).toHaveBeenCalled();
+      expect(findManySpy).toHaveBeenCalled();
       const findArgs = findManySpy.mock.calls[0][0];
       expect(findArgs.where.sidangPeriodId).toBe("period-uuid-1");
       expect(findArgs.where.AND).toBeDefined();
@@ -673,7 +672,7 @@ describe("Penjadwalan Sidang - Skema Capstone & Validasi Konflik", () => {
       });
     });
 
-    it("mengembalikan data kosong jika query skemaSidang=Capstone pada GET /api/penjadwalan-sidang", async () => {
+    it("harus mendukung query parameter skemaSidang=Capstone pada GET /api/penjadwalan-sidang dan mengelompokkan anggotanya", async () => {
       const adminToken = jwt.sign(
         { id: "admin-uuid", role: "ADMIN", email: "admin@univ.ac.id" },
         JWT_SECRET,
@@ -681,20 +680,40 @@ describe("Penjadwalan Sidang - Skema Capstone & Validasi Konflik", () => {
       );
 
       vi.spyOn(prisma.sidangPeriod, "findFirst").mockResolvedValue({ id: "period-1" });
-      const findManySpy = vi.spyOn(prisma.sidangRegistration, "findMany");
+      const findManySpy = vi
+        .spyOn(prisma.sidangRegistration, "findMany")
+        .mockResolvedValue([
+          {
+            id: "cap-1",
+            sidangPeriodId: "period-1",
+            skemaSidangFinal: "Capstone",
+            judulTugasAkhirIndonesia: "Smart Campus IoT",
+            mahasiswa: { name: "Ahmad", nim: "1201", studyProgram: { name: "SI" } },
+          },
+          {
+            id: "cap-2",
+            sidangPeriodId: "period-1",
+            skemaSidangFinal: "Capstone",
+            judulTugasAkhirIndonesia: "smart campus iot",
+            mahasiswa: { name: "Budi", nim: "1202", studyProgram: { name: "SI" } },
+          },
+        ]);
 
       const res = await request(app)
         .get("/api/penjadwalan-sidang?skemaSidang=Capstone")
         .set("Authorization", `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
-      expect(res.body.data).toEqual([]);
-      expect(res.body.pagination.total).toBe(0);
-      expect(findManySpy).not.toHaveBeenCalled();
+      expect(findManySpy).toHaveBeenCalled();
+      expect(res.body.pagination.total).toBe(1);
+      expect(res.body.data).toHaveLength(1);
+      expect(res.body.data[0].mahasiswa).toEqual([
+        { name: "Ahmad", nim: "1201", studyProgram: { name: "SI" } },
+        { name: "Budi", nim: "1202", studyProgram: { name: "SI" } },
+      ]);
     });
 
-    it("secara default harus mengecualikan skemaSidangFinal = 'Non Sidang' dan 'Capstone'", async () => {
-      vi.spyOn(prisma.sidangRegistration, "count").mockResolvedValue(0);
+    it("secara default harus mengecualikan skemaSidangFinal = 'Non Sidang'", async () => {
       const findManySpy = vi
         .spyOn(prisma.sidangRegistration, "findMany")
         .mockResolvedValue([]);
@@ -713,24 +732,12 @@ describe("Penjadwalan Sidang - Skema Capstone & Validasi Konflik", () => {
             OR: [
               { skemaSidangFinal: null },
               {
-                AND: [
-                  {
-                    NOT: {
-                      skemaSidangFinal: {
-                        equals: "Non Sidang",
-                        mode: "insensitive",
-                      },
-                    },
+                NOT: {
+                  skemaSidangFinal: {
+                    equals: "Non Sidang",
+                    mode: "insensitive",
                   },
-                  {
-                    NOT: {
-                      skemaSidangFinal: {
-                        equals: "Capstone",
-                        mode: "insensitive",
-                      },
-                    },
-                  },
-                ],
+                },
               },
             ],
           },
@@ -818,6 +825,58 @@ describe("Penjadwalan Sidang - Skema Capstone & Validasi Konflik", () => {
       });
 
       expect(result).toEqual({ total: 0, registrations: [] });
+    });
+
+    it("setJadwalSidang dengan 1 id perwakilan Capstone otomatis menjadwalkan seluruh anggota kelompok", async () => {
+      const cap1 = {
+        id: "cap-1",
+        sidangPeriodId: "period-1",
+        skemaSidangFinal: "Capstone",
+        judulTugasAkhirIndonesia: "Smart Campus IoT",
+        dosenPembimbing1Id: "d1",
+        dosenPembimbing2Id: null,
+        dosenPenguji1Id: "p1",
+        dosenPenguji2Id: "p2",
+      };
+      const cap2 = {
+        id: "cap-2",
+        sidangPeriodId: "period-1",
+        skemaSidangFinal: "Capstone",
+        judulTugasAkhirIndonesia: "Smart Campus IoT",
+        dosenPembimbing1Id: "d1",
+        dosenPembimbing2Id: null,
+        dosenPenguji1Id: "p1",
+        dosenPenguji2Id: "p2",
+      };
+
+      vi.spyOn(prisma.sidangRegistration, "findUnique").mockResolvedValue(cap1);
+      vi.spyOn(prisma.sidangRegistration, "findMany")
+        .mockResolvedValueOnce([cap1, cap2]) // findCapstoneGroupMembers
+        .mockResolvedValueOnce([]); // checkJadwalConflict
+      vi.spyOn(prisma.ruangan, "findUnique").mockResolvedValue({ id: "room-1", deletedAt: null });
+
+      const updatedIds = [];
+      vi.spyOn(prisma, "$transaction").mockImplementation(async (cb) => {
+        const tx = {
+          sidangRegistration: {
+            update: async ({ where, data }) => {
+              updatedIds.push(where.id);
+              return { id: where.id, ...data, mahasiswa: { name: where.id } };
+            },
+          },
+        };
+        return cb(tx);
+      });
+
+      const { setJadwalSidang } = await import("../src/services/penjadwalanSidangService.js");
+      const result = await setJadwalSidang({
+        id: "cap-1",
+        tglSidang: "2026-11-20T09:00:00.000Z",
+        ruanganSidangId: "room-1",
+      });
+
+      expect(updatedIds).toEqual(["cap-1", "cap-2"]);
+      expect(result.capstoneMembers).toHaveLength(2);
     });
   });
 });
