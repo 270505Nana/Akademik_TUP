@@ -9,8 +9,13 @@ import {
   validateBatchJadwalInternalConflict,
   generateJadwalSidangWorkbook,
   generateJadwalSidangFilename,
-  generateJadwalBandungWorkbook,
   getActiveOrUpcomingPelaksanaanSidangPeriod,
+  extractUsersTerlibatSidang,
+  generateDataUserWorkbook,
+  generateDataUserFilename,
+  generateExportSidangZipFilename,
+  groupPenjadwalanSidangRegistrations,
+  findCapstoneGroupMembers,
 } from "../utils/penjadwalanSidangHelper.js";
 
 export const resolveStatusSidang = (penguji1, penguji2, tglSidang, ruangan) => {
@@ -223,16 +228,18 @@ export const getPenjadwalanSidangList = async ({
   const orderBy =
     sortParam === "oldest" ? { createdAt: "asc" } : { createdAt: "desc" };
 
-  const [total, registrations] = await Promise.all([
-    prisma.sidangRegistration.count({ where }),
-    prisma.sidangRegistration.findMany({
-      where,
-      skip,
-      take,
-      include: penjadwalanSidangInclude,
-      orderBy,
-    }),
-  ]);
+  const allRegistrations = await prisma.sidangRegistration.findMany({
+    where,
+    include: penjadwalanSidangInclude,
+    orderBy,
+  });
+
+  const grouped = groupPenjadwalanSidangRegistrations(allRegistrations);
+  const total = grouped.length;
+  const registrations =
+    typeof skip === "number" && typeof take === "number"
+      ? grouped.slice(skip, skip + take)
+      : grouped;
 
   return { total, registrations };
 };
@@ -288,8 +295,11 @@ export const setPengujiSidang = async ({
     }
   }
 
+  const groupMembers = await findCapstoneGroupMembers(registration);
+  const groupIds = groupMembers.map((m) => m.id);
+
   // Catatan: Pengecekan isLocked & isPublished secara khusus membatasi role Dosen / Ketua KK
-  if (registration.isLocked || registration.sidangPeriod?.isPublished) {
+  if (groupMembers.some((m) => m.isLocked || m.sidangPeriod?.isPublished)) {
     const error = new Error(
       "Pendaftaran sidang telah dikunci atau telah dipublikasikan oleh admin. Dosen penguji tidak dapat diubah.",
     );
@@ -298,10 +308,13 @@ export const setPengujiSidang = async ({
   }
 
   // Validasi: Dosen pembimbing tidak boleh ditugaskan sebagai dosen penguji mahasiswa bimbingannya sendiri
-  const pembimbingIds = [
-    registration.dosenPembimbing1Id,
-    registration.dosenPembimbing2Id,
-  ].filter(Boolean);
+  const pembimbingIds = Array.from(
+    new Set(
+      groupMembers
+        .flatMap((m) => [m.dosenPembimbing1Id, m.dosenPembimbing2Id])
+        .filter(Boolean),
+    ),
+  );
 
   if (
     pembimbingIds.includes(dosenPenguji1Id) ||
@@ -339,6 +352,7 @@ export const setPengujiSidang = async ({
   if (registration.tglSidang) {
     const conflictMessage = await checkJadwalConflict({
       registrationId: id,
+      excludeRegistrationIds: groupIds,
       tglSidang: registration.tglSidang,
       dosenIds: [dosenPenguji1Id, dosenPenguji2Id],
       isCapstone: isCapstoneScheme(registration),
@@ -352,22 +366,49 @@ export const setPengujiSidang = async ({
     }
   }
 
-  const statusBaru = resolveStatusSidang(
-    dosenPenguji1Id,
-    dosenPenguji2Id,
-    registration.tglSidang,
-    registration.ruanganSidangId,
-  );
-
-  return prisma.sidangRegistration.update({
-    where: { id },
-    data: {
+  if (groupIds.length <= 1) {
+    const statusBaru = resolveStatusSidang(
       dosenPenguji1Id,
       dosenPenguji2Id,
-      status: statusBaru,
-      isInfoPenjadwalanReaded: false,
-    },
-    include: penjadwalanSidangInclude,
+      registration.tglSidang,
+      registration.ruanganSidangId,
+    );
+
+    return prisma.sidangRegistration.update({
+      where: { id },
+      data: {
+        dosenPenguji1Id,
+        dosenPenguji2Id,
+        status: statusBaru,
+        isInfoPenjadwalanReaded: false,
+      },
+      include: penjadwalanSidangInclude,
+    });
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const updatedMembers = [];
+    for (const member of groupMembers) {
+      const statusBaru = resolveStatusSidang(
+        dosenPenguji1Id,
+        dosenPenguji2Id,
+        member.tglSidang,
+        member.ruanganSidangId,
+      );
+      const updated = await tx.sidangRegistration.update({
+        where: { id: member.id },
+        data: {
+          dosenPenguji1Id,
+          dosenPenguji2Id,
+          status: statusBaru,
+          isInfoPenjadwalanReaded: false,
+        },
+        include: penjadwalanSidangInclude,
+      });
+      updatedMembers.push(updated);
+    }
+    const rep = updatedMembers.find((m) => m.id === id) || updatedMembers[0];
+    return { ...rep, capstoneMembers: updatedMembers };
   });
 };
 
@@ -587,17 +628,27 @@ export const setJadwalSidang = async ({ id, tglSidang, ruanganSidangId }) => {
     throw error;
   }
 
+  const groupMembers = await findCapstoneGroupMembers(registration);
+  const groupIds = groupMembers.map((m) => m.id);
+
   // Kumpulkan semua dosen yang terlibat dalam sidang ini (Pembimbing 1 & 2, Penguji 1 & 2)
-  const involvedDosenIds = [
-    registration.dosenPembimbing1Id,
-    registration.dosenPembimbing2Id,
-    registration.dosenPenguji1Id,
-    registration.dosenPenguji2Id,
-  ].filter(Boolean);
+  const involvedDosenIds = Array.from(
+    new Set(
+      groupMembers
+        .flatMap((m) => [
+          m.dosenPembimbing1Id,
+          m.dosenPembimbing2Id,
+          m.dosenPenguji1Id,
+          m.dosenPenguji2Id,
+        ])
+        .filter(Boolean),
+    ),
+  );
 
   // Validasi bentrok jadwal (jarak 2 jam untuk ruangan dan semua dosen terkait)
   const conflictMessage = await checkJadwalConflict({
     registrationId: id,
+    excludeRegistrationIds: groupIds,
     tglSidang,
     ruanganSidangId,
     dosenIds: involvedDosenIds,
@@ -611,22 +662,49 @@ export const setJadwalSidang = async ({ id, tglSidang, ruanganSidangId }) => {
     throw error;
   }
 
-  const statusBaru = resolveStatusSidang(
-    registration.dosenPenguji1Id,
-    registration.dosenPenguji2Id,
-    new Date(tglSidang),
-    ruanganSidangId,
-  );
-
-  return prisma.sidangRegistration.update({
-    where: { id },
-    data: {
-      tglSidang: new Date(tglSidang),
+  if (groupIds.length <= 1) {
+    const statusBaru = resolveStatusSidang(
+      registration.dosenPenguji1Id,
+      registration.dosenPenguji2Id,
+      new Date(tglSidang),
       ruanganSidangId,
-      status: statusBaru,
-      isInfoPenjadwalanReaded: false,
-    },
-    include: penjadwalanSidangInclude,
+    );
+
+    return prisma.sidangRegistration.update({
+      where: { id },
+      data: {
+        tglSidang: new Date(tglSidang),
+        ruanganSidangId,
+        status: statusBaru,
+        isInfoPenjadwalanReaded: false,
+      },
+      include: penjadwalanSidangInclude,
+    });
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const updatedMembers = [];
+    for (const member of groupMembers) {
+      const statusBaru = resolveStatusSidang(
+        member.dosenPenguji1Id,
+        member.dosenPenguji2Id,
+        new Date(tglSidang),
+        ruanganSidangId,
+      );
+      const updated = await tx.sidangRegistration.update({
+        where: { id: member.id },
+        data: {
+          tglSidang: new Date(tglSidang),
+          ruanganSidangId,
+          status: statusBaru,
+          isInfoPenjadwalanReaded: false,
+        },
+        include: penjadwalanSidangInclude,
+      });
+      updatedMembers.push(updated);
+    }
+    const rep = updatedMembers.find((m) => m.id === id) || updatedMembers[0];
+    return { ...rep, capstoneMembers: updatedMembers };
   });
 };
 
@@ -752,9 +830,8 @@ export const batchSetJadwalSidang = async (items) => {
   });
 };
 
-/**
- * Mengekspor data jadwal sidang ke Excel
- */
+
+//Mengekspor jadwal sidang dan data user ke dalam 1 arsip ZIP
 export const exportJadwalSidang = async ({ user, dosen, sidangPeriodId }) => {
   let targetPeriodId = sidangPeriodId;
   let selectedPeriod = null;
@@ -813,38 +890,31 @@ export const exportJadwalSidang = async ({ user, dosen, sidangPeriodId }) => {
       })
     : [];
 
-  // Workbook Format Awal
-  const workbookAwal = generateJadwalSidangWorkbook(jadwalList);
-  const bufferAwal = await workbookAwal.xlsx.writeBuffer();
+  const jadwalWorkbook = generateJadwalSidangWorkbook(jadwalList);
+  const jadwalBuffer = await jadwalWorkbook.xlsx.writeBuffer();
+  const jadwalFilename = generateJadwalSidangFilename(selectedPeriod);
 
-  //Workbook Format Bandung
-  const workbookBandung = generateJadwalBandungWorkbook(jadwalList);
-  const bufferBandung = await workbookBandung.xlsx.writeBuffer();
+  const { mahasiswaList, dosenList } = extractUsersTerlibatSidang(jadwalList);
+  const dataUserWorkbook = generateDataUserWorkbook(mahasiswaList, dosenList);
+  const dataUserBuffer = await dataUserWorkbook.xlsx.writeBuffer();
+  const dataUserFilename = generateDataUserFilename(selectedPeriod);
 
-  //keduanya dalam arsip ZIP
   const archive = new ZipArchive({ zlib: { level: 9 } });
   const stream = new PassThrough();
 
   archive.on("error", (err) => {
-    throw err;
+    stream.destroy(err);
   });
 
   archive.pipe(stream);
-  archive.append(Buffer.from(bufferAwal), {
-    name: "Jadwal_Sidang_Format_Awal.xlsx",
-  });
-  archive.append(Buffer.from(bufferBandung), {
-    name: "Jadwal_Sidang_Format_Bandung.xlsx",
-  });
+  archive.append(Buffer.from(jadwalBuffer), { name: jadwalFilename });
+  archive.append(Buffer.from(dataUserBuffer), { name: dataUserFilename });
 
   await archive.finalize();
 
-  const baseFilename = generateJadwalSidangFilename(selectedPeriod);
-  const zipFilename = baseFilename.endsWith(".xlsx")
-    ? baseFilename.replace(".xlsx", ".zip")
-    : `${baseFilename}.zip`;
+  const filename = generateExportSidangZipFilename(selectedPeriod);
 
-  return { stream, filename: zipFilename };
+  return { stream, filename };
 };
 
 /**
@@ -862,21 +932,50 @@ export const toggleLockSidangRegistration = async (id) => {
     throw error;
   }
 
-  const updateData = {
-    isLocked: !registration.isLocked,
-  };
+  const groupMembers = await findCapstoneGroupMembers(registration);
+  const groupIds = groupMembers.map((m) => m.id);
+  const newIsLocked = !registration.isLocked;
 
-  if (registration.isLocked) {
-    if (registration.notaDinasUrl) {
-      await deleteFile(registration.notaDinasUrl);
+  if (groupIds.length <= 1) {
+    const updateData = { isLocked: newIsLocked };
+
+    if (registration.isLocked) {
+      if (registration.notaDinasUrl) {
+        await deleteFile(registration.notaDinasUrl);
+      }
+      updateData.notaDinasUrl = null;
     }
-    updateData.notaDinasUrl = null;
+
+    return prisma.sidangRegistration.update({
+      where: { id },
+      data: updateData,
+      include: penjadwalanSidangInclude,
+    });
   }
 
-  return prisma.sidangRegistration.update({
-    where: { id },
-    data: updateData,
-    include: penjadwalanSidangInclude,
+  if (registration.isLocked) {
+    for (const member of groupMembers) {
+      if (member.notaDinasUrl) {
+        await deleteFile(member.notaDinasUrl);
+      }
+    }
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const updatedMembers = [];
+    for (const member of groupMembers) {
+      const updated = await tx.sidangRegistration.update({
+        where: { id: member.id },
+        data: {
+          isLocked: newIsLocked,
+          ...(registration.isLocked ? { notaDinasUrl: null } : {}),
+        },
+        include: penjadwalanSidangInclude,
+      });
+      updatedMembers.push(updated);
+    }
+    const rep = updatedMembers.find((m) => m.id === id) || updatedMembers[0];
+    return { ...rep, capstoneMembers: updatedMembers };
   });
 };
 
@@ -902,11 +1001,17 @@ export const setPengujiJadwalSidang = async ({
     throw error;
   }
 
+  const groupMembers = await findCapstoneGroupMembers(registration);
+  const groupIds = groupMembers.map((m) => m.id);
+
   // Validasi: Dosen pembimbing tidak boleh ditugaskan sebagai dosen penguji
-  const pembimbingIds = [
-    registration.dosenPembimbing1Id,
-    registration.dosenPembimbing2Id,
-  ].filter(Boolean);
+  const pembimbingIds = Array.from(
+    new Set(
+      groupMembers
+        .flatMap((m) => [m.dosenPembimbing1Id, m.dosenPembimbing2Id])
+        .filter(Boolean),
+    ),
+  );
 
   if (
     pembimbingIds.includes(dosenPenguji1Id) ||
@@ -951,16 +1056,14 @@ export const setPengujiJadwalSidang = async ({
   }
 
   // Kumpulkan semua dosen yang terlibat dalam sidang ini (Pembimbing 1 & 2, Penguji 1 & 2 yang baru)
-  const involvedDosenIds = [
-    registration.dosenPembimbing1Id,
-    registration.dosenPembimbing2Id,
-    dosenPenguji1Id,
-    dosenPenguji2Id,
-  ].filter(Boolean);
+  const involvedDosenIds = Array.from(
+    new Set([...pembimbingIds, dosenPenguji1Id, dosenPenguji2Id].filter(Boolean)),
+  );
 
   // Validasi bentrok jadwal (jarak 2 jam untuk ruangan dan semua dosen terkait)
   const conflictMessage = await checkJadwalConflict({
     registrationId: id,
+    excludeRegistrationIds: groupIds,
     tglSidang,
     ruanganSidangId,
     dosenIds: involvedDosenIds,
@@ -981,17 +1084,40 @@ export const setPengujiJadwalSidang = async ({
     ruanganSidangId,
   );
 
-  return prisma.sidangRegistration.update({
-    where: { id },
-    data: {
-      dosenPenguji1Id,
-      dosenPenguji2Id,
-      tglSidang: new Date(tglSidang),
-      ruanganSidangId,
-      status: statusBaru,
-      isInfoPenjadwalanReaded: false,
-    },
-    include: penjadwalanSidangInclude,
+  if (groupIds.length <= 1) {
+    return prisma.sidangRegistration.update({
+      where: { id },
+      data: {
+        dosenPenguji1Id,
+        dosenPenguji2Id,
+        tglSidang: new Date(tglSidang),
+        ruanganSidangId,
+        status: statusBaru,
+        isInfoPenjadwalanReaded: false,
+      },
+      include: penjadwalanSidangInclude,
+    });
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const updatedMembers = [];
+    for (const member of groupMembers) {
+      const updated = await tx.sidangRegistration.update({
+        where: { id: member.id },
+        data: {
+          dosenPenguji1Id,
+          dosenPenguji2Id,
+          tglSidang: new Date(tglSidang),
+          ruanganSidangId,
+          status: statusBaru,
+          isInfoPenjadwalanReaded: false,
+        },
+        include: penjadwalanSidangInclude,
+      });
+      updatedMembers.push(updated);
+    }
+    const rep = updatedMembers.find((m) => m.id === id) || updatedMembers[0];
+    return { ...rep, capstoneMembers: updatedMembers };
   });
 };
 
@@ -1159,4 +1285,124 @@ export const getNotaDinas = async ({ id, user, dosen }) => {
   }
 
   return registration;
+};
+
+// Helper internal untuk mengambil pendaftaran sidang pada periode terkait (kecuali Non Sidang)
+const fetchSidangRegistrationsForUsers = async (sidangPeriodId) => {
+  let targetPeriodId = sidangPeriodId;
+  let selectedPeriod = null;
+
+  if (
+    targetPeriodId &&
+    typeof targetPeriodId === "string" &&
+    targetPeriodId.trim() !== ""
+  ) {
+    targetPeriodId = targetPeriodId.trim();
+    selectedPeriod = await prisma.sidangPeriod.findFirst({
+      where: { id: targetPeriodId, deletedAt: null },
+    });
+  } else {
+    selectedPeriod = await getActiveOrUpcomingPelaksanaanSidangPeriod();
+    if (selectedPeriod) {
+      targetPeriodId = selectedPeriod.id;
+    }
+  }
+
+  if (!targetPeriodId) {
+    return { jadwalList: [], selectedPeriod: null };
+  }
+
+  const jadwalList = await prisma.sidangRegistration.findMany({
+    where: {
+      isDraft: false,
+      deletedAt: null,
+      sidangPeriodId: targetPeriodId,
+      AND: [
+        {
+          OR: [
+            { skemaSidangFinal: null },
+            {
+              NOT: {
+                skemaSidangFinal: {
+                  equals: "Non Sidang",
+                  mode: "insensitive",
+                },
+              },
+            },
+          ],
+        },
+      ],
+    },
+    include: penjadwalanSidangInclude,
+    orderBy: { createdAt: "asc" },
+  });
+
+  return { jadwalList, selectedPeriod };
+};
+
+/**
+ * Mendapatkan daftar user (email, nama, peran) yang terlibat sidang (Admin Akademik)
+ */
+export const getUsersTerlibatSidang = async ({
+  sidangPeriodId,
+  search,
+  peran,
+  skip,
+  take,
+}) => {
+  const { jadwalList } = await fetchSidangRegistrationsForUsers(sidangPeriodId);
+  const { mahasiswaList, dosenList } = extractUsersTerlibatSidang(jadwalList);
+
+  let combinedUsers = [
+    ...mahasiswaList.map((m) => ({
+      id: m.id,
+      userId: m.userId,
+      nim: m.nim,
+      kodeDosen: null,
+      nama: m.nama,
+      email: m.email,
+      peran: m.peran, // "Mahasiswa"
+      detailPeran: "Mahasiswa",
+    })),
+    ...dosenList.map((d) => ({
+      id: d.id,
+      userId: d.userId,
+      nim: null,
+      kodeDosen: d.kodeDosen,
+      nama: d.nama,
+      email: d.email,
+      peran: d.peran, // "Dosen"
+      detailPeran: d.detailPeran, // "Dosen Pembimbing", "Dosen Penguji", atau keduanya
+    })),
+  ];
+
+  // Filter berdasarkan peran (mahasiswa / dosen / pembimbing / penguji)
+  if (peran && typeof peran === "string" && peran.trim() !== "") {
+    const roleFilter = peran.trim().toLowerCase();
+    combinedUsers = combinedUsers.filter(
+      (u) =>
+        u.peran.toLowerCase().includes(roleFilter) ||
+        u.detailPeran.toLowerCase().includes(roleFilter),
+    );
+  }
+
+  // Filter pencarian (nama, email, NIM, atau kode dosen)
+  if (search && typeof search === "string" && search.trim() !== "") {
+    const keyword = search.trim().toLowerCase();
+    combinedUsers = combinedUsers.filter(
+      (u) =>
+        (u.nama && u.nama.toLowerCase().includes(keyword)) ||
+        (u.email && u.email.toLowerCase().includes(keyword)) ||
+        (u.nim && u.nim.toLowerCase().includes(keyword)) ||
+        (u.kodeDosen && u.kodeDosen.toLowerCase().includes(keyword)),
+    );
+  }
+
+  const total = combinedUsers.length;
+  const users =
+    typeof skip === "number" && typeof take === "number"
+      ? combinedUsers.slice(skip, skip + take)
+      : combinedUsers;
+
+  return { total, users };
 };

@@ -445,6 +445,7 @@ model YudisiumRegistration {
   dosenWaliId                  String?                      @map("dosen_wali_id")
   judulTugasAkhirIndonesia     String?                      @map("judul_tugas_akhir_indonesia")
   judulTugasAkhirInggris       String?                      @map("judul_tugas_akhir_inggris")
+  ipk                          Float?
   tak                          Int?
   tglSidang                    DateTime?                    @map("tgl_sidang")
   skemaSidang                  String?                      @map("skema_sidang") // Reguler, Non Sidang, Capstone, Sidang Khusus Prodi
@@ -466,7 +467,7 @@ model YudisiumRegistration {
   yudisiumPeriodId             String?                      @map("yudisium_period_id")
   pengajuanCumlaudeFinal       String?                      @map("pengajuan_cumlaude_final") // Non Cumlaude, Cumlaude, Summa Cumlaude
   skemaCumlaudeFinal           String?                      @map("skema_cumlaude_final") // Publikasi Jurnal, Pameran, Lomba, HKI
-  predikat                     String?
+  predikatYudisium             String?
   statusKelulusan              String?                      @map("status_kelulusan")
   // Tolak Permohonan
   message                      String?

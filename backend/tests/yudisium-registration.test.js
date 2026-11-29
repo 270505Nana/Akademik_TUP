@@ -8,7 +8,9 @@ import {
   listYudisiumRegistrations,
   saveYudisiumRegistration,
   submitYudisiumRegistration,
+  approveYudisiumRegistration,
 } from "../src/services/yudisiumRegistrationService.js";
+import { generatePredikatYudisium } from "../src/utils/yudisiumRegistrationHelper.js";
 
 const JWT_SECRET = process.env.JWT_SECRET || "akademiktup";
 
@@ -202,6 +204,7 @@ describe("Yudisium Registration - List & Filter by Periode", () => {
         message: null,
         yudisiumRegistrationPeriodId: period1Closed.id,
         program: "Reguler",
+        ipk: 3.75,
         tak: 45,
         tglSidang: new Date("2026-08-15T09:30:00.000Z"),
         judulTugasAkhirIndonesia: "Implementasi Sistem Informasi Akademik",
@@ -234,6 +237,7 @@ describe("Yudisium Registration - List & Filter by Periode", () => {
       const submitPayload = {
         id: "yud-reg-draft-1",
         program: "Reguler",
+        ipk: 3.75,
         tak: 45,
         tglSidang: "2026-08-15T09:30:00.000Z",
         judulTugasAkhirIndonesia: "Implementasi Sistem Informasi Akademik",
@@ -291,6 +295,7 @@ describe("Yudisium Registration - List & Filter by Periode", () => {
         message: null,
         yudisiumRegistrationPeriodId: "period-1-closed-uuid",
         program: "Reguler",
+        ipk: 3.75,
         tak: 45,
         tglSidang: "2026-08-15T09:30:00.000Z",
         judulTugasAkhirIndonesia: "Implementasi Sistem Informasi Akademik",
@@ -319,6 +324,7 @@ describe("Yudisium Registration - List & Filter by Periode", () => {
       const submitBody = {
         id: "yud-draft-http",
         program: "Reguler",
+        ipk: 3.75,
         tak: 45,
         tglSidang: "2026-08-15T09:30:00.000Z",
         judulTugasAkhirIndonesia: "Implementasi Sistem Informasi Akademik",
@@ -335,6 +341,239 @@ describe("Yudisium Registration - List & Filter by Periode", () => {
       expect(res.body.message).toBe("Yudisium registration submitted successfully");
       expect(res.body.data.yudisiumRegistrationPeriodId).toBe("period-2-active-uuid");
       expect(res.body.data.isDraft).toBe(false);
+    });
+
+    it("saveYudisiumRegistration: menyimpan ipk pada draft pendaftaran yudisium", async () => {
+      const activePeriod = {
+        id: "period-active-uuid",
+        category: "pendaftaran",
+        isOpen: true,
+      };
+
+      vi.spyOn(prisma.yudisiumPeriod, "findFirst").mockResolvedValue(activePeriod);
+      vi.spyOn(prisma.yudisiumRegistration, "findUnique")
+        .mockResolvedValueOnce({ id: "yud-draft-ipk", isDraft: true })
+        .mockResolvedValueOnce({ isDraft: true });
+
+      const updateSpy = vi.spyOn(prisma.yudisiumRegistration, "update").mockResolvedValue({
+        id: "yud-draft-ipk",
+        isDraft: true,
+        ipk: 3.82,
+        yudisiumRegistrationPeriodId: activePeriod.id,
+      });
+
+      const result = await saveYudisiumRegistration({
+        id: "yud-draft-ipk",
+        ipk: 3.82,
+      });
+
+      expect(updateSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "yud-draft-ipk" },
+          data: expect.objectContaining({
+            ipk: 3.82,
+          }),
+        })
+      );
+      expect(result.ipk).toBe(3.82);
+    });
+
+    it("endpoint POST /api/yudisium-registrations/submit menolak (400) jika ipk tidak diisi atau di luar rentang 0-4", async () => {
+      const token = jwt.sign(
+        { id: "mhs-uuid", role: "MAHASISWA", email: "mhs@student.telkomuniversity.ac.id" },
+        JWT_SECRET,
+        { expiresIn: "1h" }
+      );
+
+      const resMissing = await request(app)
+        .post("/api/yudisium-registrations/submit")
+        .set("Authorization", `Bearer ${token}`)
+        .send({
+          id: "yud-draft-http",
+          program: "Reguler",
+          tak: 45,
+          tglSidang: "2026-08-15T09:30:00.000Z",
+          judulTugasAkhirIndonesia: "Implementasi Sistem Informasi Akademik",
+          judulTugasAkhirInggris: "Implementation of Academic Information System",
+          mahasiswaId: "mhs-uuid",
+        });
+
+      expect(resMissing.status).toBe(400);
+
+      const resOutOfRange = await request(app)
+        .post("/api/yudisium-registrations/submit")
+        .set("Authorization", `Bearer ${token}`)
+        .send({
+          id: "yud-draft-http",
+          program: "Reguler",
+          ipk: 4.5,
+          tak: 45,
+          tglSidang: "2026-08-15T09:30:00.000Z",
+          judulTugasAkhirIndonesia: "Implementasi Sistem Informasi Akademik",
+          judulTugasAkhirInggris: "Implementation of Academic Information System",
+          mahasiswaId: "mhs-uuid",
+        });
+
+      expect(resOutOfRange.status).toBe(400);
+    });
+  });
+
+  describe("Admin Edit Yudisium Registration (PUT /api/yudisium-registrations/:id/admin-edit)", () => {
+    beforeEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("berhasil mengedit data pendaftaran yudisium oleh admin tanpa mengubah status", async () => {
+      const token = jwt.sign(
+        { id: "admin-uuid", role: "ADMIN", email: "admin@telkomuniversity.ac.id" },
+        JWT_SECRET,
+        { expiresIn: "1h" }
+      );
+
+      vi.spyOn(prisma.yudisiumRegistration, "findUnique").mockResolvedValue({
+        id: "yud-reg-1",
+        status: "Dalam Proses",
+        isDraft: false,
+      });
+
+      const updateSpy = vi.spyOn(prisma.yudisiumRegistration, "update").mockResolvedValue({
+        id: "yud-reg-1",
+        status: "Dalam Proses",
+        isDraft: false,
+        program: "Alih Jenjang",
+        ipk: 3.85,
+        tak: 60,
+        pengajuanCumlaude: "Cumlaude",
+      });
+
+      const res = await request(app)
+        .put("/api/yudisium-registrations/yud-reg-1/admin-edit")
+        .set("Authorization", `Bearer ${token}`)
+        .send({
+          program: "Alih Jenjang",
+          ipk: 3.85,
+          tak: 60,
+          pengajuanCumlaude: "Cumlaude",
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.message).toBe("Yudisium registration updated successfully");
+      expect(res.body.data.ipk).toBe(3.85);
+      expect(res.body.data.status).toBe("Dalam Proses");
+      expect(updateSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "yud-reg-1" },
+          data: expect.objectContaining({
+            program: "Alih Jenjang",
+            ipk: 3.85,
+            tak: 60,
+            pengajuanCumlaude: "Cumlaude",
+          }),
+        })
+      );
+    });
+
+    it("menolak (403) jika diakses oleh role selain ADMIN", async () => {
+      const token = jwt.sign(
+        { id: "mhs-uuid", role: "MAHASISWA", email: "mhs@student.telkomuniversity.ac.id" },
+        JWT_SECRET,
+        { expiresIn: "1h" }
+      );
+
+      const res = await request(app)
+        .put("/api/yudisium-registrations/yud-reg-1/admin-edit")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ ipk: 3.5 });
+
+      expect(res.status).toBe(403);
+    });
+
+    it("menolak (400) jika mengirim field yang tidak diizinkan (strict) atau ipk tidak valid", async () => {
+      const token = jwt.sign(
+        { id: "admin-uuid", role: "ADMIN", email: "admin@telkomuniversity.ac.id" },
+        JWT_SECRET,
+        { expiresIn: "1h" }
+      );
+
+      const resUnknown = await request(app)
+        .put("/api/yudisium-registrations/yud-reg-1/admin-edit")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ status: "Disetujui" });
+
+      expect(resUnknown.status).toBe(400);
+
+      const resInvalidIpk = await request(app)
+        .put("/api/yudisium-registrations/yud-reg-1/admin-edit")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ ipk: 4.5 });
+
+      expect(resInvalidIpk.status).toBe(400);
+    });
+
+    it("mengembalikan 404 jika pendaftaran yudisium tidak ditemukan", async () => {
+      const token = jwt.sign(
+        { id: "admin-uuid", role: "ADMIN", email: "admin@telkomuniversity.ac.id" },
+        JWT_SECRET,
+        { expiresIn: "1h" }
+      );
+
+      vi.spyOn(prisma.yudisiumRegistration, "findUnique").mockResolvedValue(null);
+
+      const res = await request(app)
+        .put("/api/yudisium-registrations/tidak-ada/admin-edit")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ ipk: 3.7 });
+
+      expect(res.status).toBe(404);
+    });
+  });
+
+  describe("Generate Otomatis predikatYudisium", () => {
+    beforeEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("generatePredikatYudisium menghasilkan predikat sesuai ketentuan", () => {
+      expect(generatePredikatYudisium("Summa Cumlaude", 3.95)).toBe("Sempurna");
+      expect(generatePredikatYudisium("Cumlaude", 3.8)).toBe("Dengan Pujian");
+      expect(generatePredikatYudisium("Non Cumlaude", 3.01)).toBe("Sangat Memuaskan");
+      expect(generatePredikatYudisium("Non Cumlaude", 3.5)).toBe("Sangat Memuaskan");
+      expect(generatePredikatYudisium("Non Cumlaude", 3.0)).toBe("Memuaskan");
+      expect(generatePredikatYudisium("Non Cumlaude", null)).toBe("Memuaskan");
+      expect(generatePredikatYudisium(null, 3.8)).toBeNull();
+    });
+
+    it("approveYudisiumRegistration otomatis mengisi predikatYudisium berdasarkan pengajuanCumlaudeFinal dan ipk", async () => {
+      vi.spyOn(prisma.yudisiumRegistration, "findUnique").mockResolvedValue({
+        id: "yud-approve-1",
+        ipk: 3.25,
+        mahasiswa: { ipk: 3.25 },
+      });
+      vi.spyOn(prisma.admin, "findFirst").mockResolvedValue({ id: "admin-1" });
+      vi.spyOn(prisma.yudisiumPeriod, "findUnique").mockResolvedValue({ id: "period-1" });
+
+      const updateSpy = vi.spyOn(prisma.yudisiumRegistration, "update").mockResolvedValue({
+        id: "yud-approve-1",
+        ipk: 3.25,
+        pengajuanCumlaudeFinal: "Non Cumlaude",
+        predikatYudisium: "Sangat Memuaskan",
+      });
+
+      const result = await approveYudisiumRegistration({
+        id: "yud-approve-1",
+        adminId: "admin-1",
+        yudisiumPeriodId: "period-1",
+        pengajuanCumlaudeFinal: "Non Cumlaude",
+      });
+
+      expect(updateSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            predikatYudisium: "Sangat Memuaskan",
+          }),
+        })
+      );
+      expect(result.predikatYudisium).toBe("Sangat Memuaskan");
     });
   });
 });

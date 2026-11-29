@@ -10,6 +10,7 @@ import {
   batchSetJadwalSidangSchema,
   setPengujiJadwalSidangSchema,
   listPenjadwalanSidangQuerySchema,
+  listUsersTerlibatSidangQuerySchema,
 } from "../../schemas/penjadwalanSidangSchema.js";
 import {
   listPenjadwalanSidang,
@@ -24,6 +25,7 @@ import {
   togglePublishSidangPeriod,
   uploadNotaDinasController,
   getNotaDinasController,
+  getUsersTerlibatSidang,
 } from "../../controllers/penjadwalanSidangController.js";
 
 const router = express.Router();
@@ -67,6 +69,15 @@ router.get(
   verifyToken,
   authorize("ADMIN", "DOSEN_KETUAKK"),
   exportJadwalSidang,
+);
+
+// GET /api/penjadwalan-sidang/users
+router.get(
+  "/users",
+  verifyToken,
+  authorize("ADMIN"),
+  validate(listUsersTerlibatSidangQuerySchema, "query"),
+  getUsersTerlibatSidang,
 );
 
 // PUT /api/penjadwalan-sidang/set-penguji/batch
