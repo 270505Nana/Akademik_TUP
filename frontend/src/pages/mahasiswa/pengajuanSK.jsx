@@ -2,9 +2,23 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Select from 'react-select';
 import {
-  Info, MessageCircle, User, Phone, GraduationCap, UploadCloud,
-  FileText, AlertTriangle, FileBadge, CheckCircle, Loader,
-  Clock, RefreshCw, AlertCircle, Menu, Eye
+  Info,
+  MessageCircle,
+  User,
+  Phone,
+  GraduationCap,
+  UploadCloud,
+  FileText,
+  AlertTriangle,
+  FileBadge,
+  CheckCircle,
+  Loader,
+  Clock,
+  RefreshCw,
+  AlertCircle,
+  Menu,
+  Eye,
+  Download,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useStudent } from '../../context/StudentContext';
@@ -16,6 +30,8 @@ import api, {
   submitFinalSKTARequest,
   downloadTemplate,
   downloadSK,
+  downloadEvidence,
+  downloadFileFromUrl,
 } from '../../service/api';
 import {
   determineSkStatus,
@@ -28,10 +44,6 @@ import {
 import CustomAlert from '../../components/common/CustomAlert';
 import SidebarMahasiswa from '../../components/sidebar/SidebarMahasiswa';
 import '../../style/css/mahasiswa/pengajuansk.css';
-
-// ============================================================================
-// CONSTANTS & CONFIGURATION
-// ============================================================================
 
 const ALLOWED_FILE_TYPES = ['application/pdf', 'image/png', 'image/jpeg', 'image/jpg'];
 const MAX_FILE_SIZE_BYTES = 3 * 1024 * 1024;
@@ -70,9 +82,11 @@ const SELECT_STYLES = {
   }),
 };
 
-// ============================================================================
-// PURE HELPER FUNCTIONS
-// ============================================================================
+const extractExtension = (filepath, fallback = '.pdf') => {
+  if (!filepath || typeof filepath !== 'string') return fallback;
+  const match = filepath.match(/\.[a-zA-Z0-9]+$/);
+  return match ? match[0].toLowerCase() : fallback;
+};
 
 const isOwnedByStudent = (record, mahasiswaId) => {
   if (!record || !mahasiswaId) return false;
@@ -160,10 +174,6 @@ const buildFinalFormData = ({
   return payload;
 };
 
-// ============================================================================
-// SUB-COMPONENTS
-// ============================================================================
-
 const OngoingPembaruanBanner = ({ pembaruan, navigate }) => {
   if (!pembaruan) return null;
   return (
@@ -225,8 +235,8 @@ const PreviewModal = ({ code, onClose }) => {
   }, [code]);
 
   return (
-    <div className="sk-modal-overlay">
-      <div className="sk-modal-container">
+    <div className="sk-modal-overlay" onClick={onClose}>
+      <div className="sk-modal-container" onClick={(e) => e.stopPropagation()}>
         <div className="sk-modal-header">
           <h3 className="sk-modal-title">Preview Dokumen Template</h3>
           <button type="button" onClick={onClose} className="sk-modal-close">
@@ -237,9 +247,7 @@ const PreviewModal = ({ code, onClose }) => {
           {loading && (
             <div className="sk-modal-state">
               <Loader size={32} color="#C0182A" className="sk-spinner" />
-              <p style={{ fontSize: '12px', color: '#6B7280', fontWeight: 600 }}>
-                Memuat preview dokumen...
-              </p>
+              <p className="sk-modal-loading-text">Memuat preview dokumen...</p>
             </div>
           )}
           {error && !loading && (
@@ -255,6 +263,192 @@ const PreviewModal = ({ code, onClose }) => {
         </div>
       </div>
     </div>
+  );
+};
+
+const ExistingEvidencePreviewModal = ({ evidenceRecord, filename, onClose }) => {
+  const [previewData, setPreviewData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    let generatedUrl = null;
+
+    const fetchEvidencePreview = async () => {
+      try {
+        const blob = evidenceRecord?.evidenceDownloadUrl
+          ? await downloadFileFromUrl(evidenceRecord.evidenceDownloadUrl)
+          : await downloadEvidence(evidenceRecord.id);
+
+        if (active) {
+          generatedUrl = URL.createObjectURL(blob);
+          const mimeType = blob.type || '';
+          const isPdf =
+            mimeType.includes('pdf') || filename.toLowerCase().endsWith('.pdf');
+          setPreviewData({
+            url: generatedUrl,
+            type: isPdf ? 'pdf' : 'image',
+          });
+        }
+      } catch (err) {
+        console.error('Preview evidence error:', err);
+        if (active) setError(true);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    if (evidenceRecord?.id || evidenceRecord?.evidenceDownloadUrl) {
+      fetchEvidencePreview();
+    } else {
+      setLoading(false);
+      setError(true);
+    }
+
+    return () => {
+      active = false;
+      if (generatedUrl) URL.revokeObjectURL(generatedUrl);
+    };
+  }, [evidenceRecord, filename]);
+
+  return (
+    <div className="sk-modal-overlay" onClick={onClose}>
+      <div className="sk-modal-container" onClick={(e) => e.stopPropagation()}>
+        <div className="sk-modal-header">
+          <h3 className="sk-modal-title">Preview Dokumen Evidence — {filename}</h3>
+          <button type="button" onClick={onClose} className="sk-modal-close">
+            <span>✕</span>
+          </button>
+        </div>
+        <div className="sk-modal-body">
+          {loading && (
+            <div className="sk-modal-state">
+              <Loader size={32} color="#C0182A" className="sk-spinner" />
+              <p className="sk-modal-loading-text">Memuat preview dokumen evidence...</p>
+            </div>
+          )}
+          {error && !loading && (
+            <div className="sk-modal-state error">
+              <AlertTriangle size={32} color="#B91C1C" />
+              <p>Gagal memuat preview dokumen evidence.</p>
+              <span>Pastikan koneksi stabil atau coba unduh berkas secara langsung.</span>
+            </div>
+          )}
+          {previewData && !loading && (
+            previewData.type === 'pdf' ? (
+              <iframe
+                src={previewData.url}
+                className="sk-modal-iframe"
+                title={`Preview ${filename}`}
+              />
+            ) : (
+              <div className="sk-modal-image-wrap">
+                <img
+                  src={previewData.url}
+                  alt={filename}
+                  className="sk-modal-image"
+                />
+              </div>
+            )
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const ExistingEvidenceSection = ({ evidenceRecord, nimDisplay }) => {
+  const [showPreview, setShowPreview] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
+
+  const hasEvidence = Boolean(
+    evidenceRecord?.evidenceUploadPath || evidenceRecord?.evidenceDownloadUrl
+  );
+
+  const ext = extractExtension(evidenceRecord?.evidenceUploadPath, '.pdf');
+  const displayFilename = `Evidence_SKTA_${nimDisplay || 'Mahasiswa'}${ext}`;
+
+  const handleDownload = async () => {
+    if (!hasEvidence) return;
+    setIsDownloading(true);
+    try {
+      const blob = evidenceRecord?.evidenceDownloadUrl
+        ? await downloadFileFromUrl(evidenceRecord.evidenceDownloadUrl)
+        : await downloadEvidence(evidenceRecord.id);
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = displayFilename;
+      document.body.appendChild(link);
+      link.click();
+      URL.revokeObjectURL(url);
+      document.body.removeChild(link);
+    } catch (err) {
+      console.error('Gagal mengunduh evidence:', err);
+      alert('Gagal mengunduh berkas evidence. Silakan coba lagi.');
+    } finally {
+      setIsDownloading(false);
+    }
+  };
+
+  if (!hasEvidence) {
+    return (
+      <div className="sk-empty-state">
+        Berkas evidence dari pengajuan sebelumnya tidak ditemukan. Silakan hubungi admin akademik.
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="sk-existing-evidence-card">
+        <p className="sk-existing-evidence-note">
+          Perpanjangan SK otomatis menggunakan kembali berkas <strong>evidence</strong> dari
+          pengajuan SKTA sebelumnya. Kamu tidak perlu mengunggah ulang dokumen.
+        </p>
+        <div className="sk-existing-evidence-file-row">
+          <div className="sk-existing-evidence-info">
+            <div className="sk-existing-evidence-icon">
+              <FileText size={18} />
+            </div>
+            <div className="sk-existing-evidence-text">
+              <div className="sk-existing-evidence-name">{displayFilename}</div>
+              <div className="sk-existing-evidence-sub">
+                Berkas Evidence SKTA Sebelumnya • Siap Digunakan
+              </div>
+            </div>
+          </div>
+
+          <div className="sk-existing-evidence-actions">
+            <button
+              type="button"
+              onClick={() => setShowPreview(true)}
+              className="sk-btn-preview"
+            >
+              <Eye size={13} /> Preview
+            </button>
+            <button
+              type="button"
+              onClick={handleDownload}
+              disabled={isDownloading}
+              className="sk-btn-download-template"
+            >
+              <Download size={13} /> {isDownloading ? 'Mengunduh...' : 'Unduh'}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {showPreview && (
+        <ExistingEvidencePreviewModal
+          evidenceRecord={evidenceRecord}
+          filename={displayFilename}
+          onClose={() => setShowPreview(false)}
+        />
+      )}
+    </>
   );
 };
 
@@ -424,10 +618,6 @@ const SkStatusBanner = ({ status, permohonan }) => {
   );
 };
 
-// ============================================================================
-// MAIN COMPONENT
-// ============================================================================
-
 const PengajuanSK = () => {
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
@@ -440,6 +630,7 @@ const PengajuanSK = () => {
 
   const [pageStatus, setPageStatus] = useState('loading');
   const [permohonan, setPermohonan] = useState(null);
+  const [previousEvidenceRecord, setPreviousEvidenceRecord] = useState(null);
   const [ongoingPembaruan, setOngoingPembaruan] = useState(null);
   const [skStatus, setSkStatus] = useState(null);
   const [submissionMode, setSubmissionMode] = useState('create-baru');
@@ -468,7 +659,6 @@ const PengajuanSK = () => {
     else setIsDesktopCollapsed((prev) => !prev);
   };
 
-  // 1. Fetch daftar dosen
   useEffect(() => {
     const fetchDosen = async () => {
       try {
@@ -492,7 +682,6 @@ const PengajuanSK = () => {
     fetchDosen();
   }, []);
 
-  // 2. Check status SKTA mahasiswa & tentukan mode form
   useEffect(() => {
     const checkSKTAStatus = async () => {
       const mahasiswaId = student?.mahasiswaId || student?.studentId;
@@ -516,6 +705,7 @@ const PengajuanSK = () => {
 
         if (!safeLatestSk && allReq.length === 0) {
           setPermohonan(null);
+          setPreviousEvidenceRecord(null);
           setSubmissionMode('create-baru');
           setSkStatus(null);
           setPageStatus('form');
@@ -543,7 +733,13 @@ const PengajuanSK = () => {
           if (fallbackMainSk) displaySk = fallbackMainSk;
         }
 
+        const evidenceSource =
+          displaySk?.evidenceUploadPath || displaySk?.evidenceDownloadUrl
+            ? displaySk
+            : sortedReq.find((req) => req.evidenceUploadPath || req.evidenceDownloadUrl) || null;
+
         setPermohonan(displaySk);
+        setPreviousEvidenceRecord(evidenceSource);
         updateSktaRequestId(displaySk?.id);
 
         const status = determineSkStatus(displaySk);
@@ -596,7 +792,6 @@ const PengajuanSK = () => {
     }
   }, [loadingDosen, isStudentLoading, student, navigate, lecturerOptions, updateSktaRequestId]);
 
-  // Derived UI States
   const namaDisplay = student?.namaLengkap || user?.username || '';
   const nimDisplay = student?.nim || '';
   const noHpDisplay = user?.phone || '';
@@ -619,7 +814,6 @@ const PengajuanSK = () => {
     dynamicTitle = 'Perbaikan Revisi SK Pembimbing Tugas Akhir';
   }
 
-  // Event Handlers
   const handleDosenChange = useCallback(
     (field, val) => {
       if (isLockedFields) return;
@@ -697,7 +891,6 @@ const PengajuanSK = () => {
     }
   };
 
-  // Submission Handlers
   const executeRevisionSubmit = async (mahasiswaId, dosen1Id, dosen2Id) => {
     const activeRequestId = sktaRequestId ?? permohonan?.id;
     const categoryString = permohonan?.category || SKTA_CATEGORY.PERMOHONAN_BARU;
@@ -720,7 +913,6 @@ const PengajuanSK = () => {
   const executeNewOrExtensionSubmit = async (mahasiswaId, dosen1Id, dosen2Id, categoryString) => {
     let activeNewId = draftRequestId;
 
-    // Tahap 1: Inisialisasi record baru dengan category pada FormData untuk mendapatkan ID baru
     if (!activeNewId) {
       const initResult = await submitSKTARequest({
         proposalTitleId: formData.judulIndo.trim(),
@@ -738,7 +930,6 @@ const PengajuanSK = () => {
       setDraftRequestId(activeNewId);
     }
 
-    // Tahap 2: Kirim final submit menggunakan ID baru yang baru saja terbentuk
     const finalPayload = buildFinalFormData({
       requestId: activeNewId,
       mahasiswaId,
@@ -817,10 +1008,6 @@ const PengajuanSK = () => {
     }
   };
 
-  // ============================================================================
-  // RENDER HELPERS
-  // ============================================================================
-
   const renderContent = () => {
     if (pageStatus === 'loading') return <PageLoader />;
 
@@ -831,14 +1018,12 @@ const PengajuanSK = () => {
             <Clock size={32} color="#2563EB" />
           </div>
           <h2 className="sk-result-title">Revisi Pengajuan SK Berhasil Dikirim!</h2>
-          <div className="sk-status-banner proses" style={{ textAlign: 'left', marginBottom: 24 }}>
+          <div className="sk-status-banner proses sk-result-banner">
             <div className="sk-status-banner-inner">
               <CheckCircle size={18} color="#2563EB" className="sk-banner-icon" />
               <div>
-                <p style={{ fontSize: 12, fontWeight: 700, color: '#1E40AF', margin: '0 0 4px' }}>
-                  Revisi dokumen sudah kami terima
-                </p>
-                <p className="sk-status-desc" style={{ color: '#3B82F6' }}>
+                <p className="sk-result-banner-title">Revisi dokumen sudah kami terima</p>
+                <p className="sk-status-desc sk-result-banner-desc">
                   Tim akademik akan memverifikasi kembali pengajuan SK Pembimbing Tugas Akhir kamu.
                   Proses verifikasi membutuhkan waktu maksimal <strong>3×24 jam kerja</strong>.
                   Pantau status terbaru melalui dashboard.
@@ -884,10 +1069,10 @@ const PengajuanSK = () => {
 
     if (pageStatus === 'status_only') {
       return (
-        <div style={{ maxWidth: 600, margin: '0 auto' }}>
+        <div className="sk-status-only-wrap">
           <OngoingPembaruanBanner pembaruan={ongoingPembaruan} navigate={navigate} />
           <SkStatusBanner status={skStatus} permohonan={permohonan} />
-          <div style={{ textAlign: 'center' }}>
+          <div className="sk-status-only-actions">
             <button
               type="button"
               onClick={() => navigate('/mahasiswa/dashboard')}
@@ -952,7 +1137,7 @@ const PengajuanSK = () => {
                   href="http://tel-u.ac.id/dosentatup"
                   target="_blank"
                   rel="noreferrer"
-                  style={{ color: '#0070f3', textDecoration: 'underline' }}
+                  className="sk-info-link"
                 >
                   tel-u.ac.id/dosentatup
                 </a>
@@ -982,12 +1167,11 @@ const PengajuanSK = () => {
         </div>
 
         {submitError && (
-          <div ref={errorRef}>
+          <div ref={errorRef} className="sk-error-alert-wrap">
             <CustomAlert
               type="error"
               title={submitError.title}
-              message={<span style={{ whiteSpace: 'pre-line' }}>{submitError.message}</span>}
-              style={{ margin: '0 0 20px 0' }}
+              message={<span className="sk-pre-line">{submitError.message}</span>}
             />
           </div>
         )}
@@ -1160,97 +1344,103 @@ const PengajuanSK = () => {
             Dokumen Evidence Sudah Di Approve Pengajuan Pembimbing Oleh Ketua KK Di iGracias
           </h2>
 
-          <div className="sk-template-header">
-            <span className="sk-template-label">
-              Berkas Lampiran Bukti Dosbing Sudah Diacc KK :
-            </span>
-            <TemplateActionButtons code={TEMPLATE_EVIDENCE_CODE} />
-          </div>
+          {isExpired ? (
+            <ExistingEvidenceSection
+              evidenceRecord={previousEvidenceRecord || permohonan}
+              nimDisplay={nimDisplay}
+            />
+          ) : (
+            <>
+              <div className="sk-template-header">
+                <span className="sk-template-label">
+                  Berkas Lampiran Bukti Dosbing Sudah Diacc KK :
+                </span>
+                <TemplateActionButtons code={TEMPLATE_EVIDENCE_CODE} />
+              </div>
 
-          {(isBelumTerbit || isExpired) && (
-            <p className={`sk-upload-hint ${isBelumTerbit ? 'revisi' : 'perpanjangan'}`}>
-              * Dokumen evidence bersifat opsional untuk{' '}
-              {isExpired ? 'perpanjangan SK' : 'revisi'}. Kosongkan jika evidence lama masih berlaku.
-            </p>
+              {isBelumTerbit && (
+                <p className="sk-upload-hint revisi">
+                  * Dokumen evidence bersifat opsional untuk revisi. Kosongkan jika evidence lama masih berlaku.
+                </p>
+              )}
+
+              <div className="sk-form-grid">
+                <div className="sk-form-group sk-mb-0">
+                  <label className="sk-form-label">
+                    Unggah Dokumen Prasyarat {!isBelumTerbit ? '*' : ''}
+                  </label>
+                  <div
+                    className={`sk-upload-area ${isDragging ? 'dragging' : ''} ${
+                      isReadOnlyForm ? 'disabled' : ''
+                    }`}
+                    onClick={() => !isReadOnlyForm && fileInputRef.current.click()}
+                    onDragOver={handleDragOver}
+                    onDragLeave={handleDragLeave}
+                    onDrop={handleDrop}
+                  >
+                    <input
+                      type="file"
+                      ref={fileInputRef}
+                      hidden
+                      onChange={handleFileChange}
+                      accept=".pdf, .png, .jpg, .jpeg"
+                    />
+                    <div className="sk-upload-icon-circle">
+                      <UploadCloud size={32} color={isDragging ? '#c0182a' : '#6B7280'} />
+                    </div>
+                    <div className="sk-upload-text">
+                      <p>
+                        <strong>Pilih File</strong> atau Tarik dan Lepaskan di sini
+                      </p>
+                      <div className="sk-file-type-badges">
+                        <span>PDF / PNG / JPG</span>
+                        <span>MAX 3MB</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="sk-form-group sk-mb-0">
+                  <label className="sk-form-label">File Terpilih</label>
+                  <div className="sk-file-status-list">
+                    {selectedFile && (
+                      <div className="sk-status-card success">
+                        <div className="sk-status-icon-wrap">
+                          <FileText size={16} />
+                        </div>
+                        <div className="sk-status-info">
+                          <div className="sk-status-filename">
+                            {selectedFile.name} <span className="sk-label-siap">Siap</span>
+                          </div>
+                          <div className="sk-status-meta">
+                            {selectedFile.size} MB • {selectedFile.type}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    {fileError && (
+                      <div className="sk-status-card error">
+                        <div className="sk-status-icon-wrap">
+                          <AlertTriangle size={16} />
+                        </div>
+                        <div className="sk-status-info">
+                          <div className="sk-error-title">File Tidak Valid</div>
+                          <div className="sk-error-desc">{fileError}</div>
+                        </div>
+                      </div>
+                    )}
+                    {!selectedFile && !fileError && (
+                      <div className="sk-empty-state">
+                        {isBelumTerbit
+                          ? 'Opsional: kosongkan jika evidence lama masih berlaku'
+                          : 'Belum ada file yang dipilih'}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </>
           )}
-
-          <div className="sk-form-grid">
-            <div className="sk-form-group sk-mb-0">
-              <label className="sk-form-label">
-                Unggah Dokumen Prasyarat {!isBelumTerbit && !isExpired ? '*' : ''}
-              </label>
-              <div
-                className={`sk-upload-area ${isDragging ? 'dragging' : ''} ${
-                  isReadOnlyForm ? 'disabled' : ''
-                }`}
-                onClick={() => !isReadOnlyForm && fileInputRef.current.click()}
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
-              >
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  hidden
-                  onChange={handleFileChange}
-                  accept=".pdf, .png, .jpg, .jpeg"
-                />
-                <div className="sk-upload-icon-circle">
-                  <UploadCloud size={32} color={isDragging ? '#c0182a' : '#6B7280'} />
-                </div>
-                <div className="sk-upload-text">
-                  <p>
-                    <strong>Pilih File</strong> atau Tarik dan Lepaskan di sini
-                  </p>
-                  <div className="sk-file-type-badges">
-                    <span>PDF / PNG / JPG</span>
-                    <span>MAX 3MB</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="sk-form-group sk-mb-0">
-              <label className="sk-form-label">File Terpilih</label>
-              <div className="sk-file-status-list">
-                {selectedFile && (
-                  <div className="sk-status-card success">
-                    <div className="sk-status-icon-wrap">
-                      <FileText size={16} />
-                    </div>
-                    <div className="sk-status-info">
-                      <div className="sk-status-filename">
-                        {selectedFile.name} <span className="sk-label-siap">Siap</span>
-                      </div>
-                      <div className="sk-status-meta">
-                        {selectedFile.size} MB • {selectedFile.type}
-                      </div>
-                    </div>
-                  </div>
-                )}
-                {fileError && (
-                  <div className="sk-status-card error">
-                    <div className="sk-status-icon-wrap">
-                      <AlertTriangle size={16} />
-                    </div>
-                    <div className="sk-status-info">
-                      <div className="sk-error-title">File Tidak Valid</div>
-                      <div className="sk-error-desc">{fileError}</div>
-                    </div>
-                  </div>
-                )}
-                {!selectedFile && !fileError && (
-                  <div className="sk-empty-state">
-                    {isExpired
-                      ? 'Opsional: kosongkan jika evidence lama masih berlaku'
-                      : isBelumTerbit
-                        ? 'Opsional kosongkan jika evidence lama masih berlaku'
-                        : 'Belum ada file yang dipilih'}
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
         </section>
 
         <div className="sk-bottom-actions">
@@ -1287,7 +1477,7 @@ const PengajuanSK = () => {
           <button type="button" className="topbar-toggle" onClick={handleToggleSidebar}>
             <Menu size={20} color="#fff" />
           </button>
-          <div className="topbar-brand text-white" style={{ fontSize: '15px' }}>
+          <div className="topbar-brand text-white sk-topbar-brand">
             {dynamicTitle}
           </div>
         </header>
