@@ -42,6 +42,15 @@ export const mapPenjadwalanSidangToFrontend = (item) => {
   else if (adaPenguji && !adaJadwal) statusPenjadwalan = "Penguji Ready";
   else if (!adaPenguji && adaJadwal) statusPenjadwalan = "Penjadwalan Ready";
 
+  const members =
+    Array.isArray(item.capstoneMembers) && item.capstoneMembers.length > 0
+      ? item.capstoneMembers
+      : [item];
+
+  const mahasiswa = members
+    .map((member) => mapCleanMahasiswa(member.mahasiswa))
+    .filter(Boolean);
+
   return {
     id: item.id,
     judulTugasAkhirIndonesia: item.judulTugasAkhirIndonesia ?? null,
@@ -55,7 +64,7 @@ export const mapPenjadwalanSidangToFrontend = (item) => {
     isPublished: item.sidangPeriod?.isPublished ?? false,
     isInfoPenjadwalanReaded: item.isInfoPenjadwalanReaded ?? false,
     notaDinasUrl: item.notaDinasUrl ?? null,
-    mahasiswa: mapCleanMahasiswa(item.mahasiswa),
+    mahasiswa,
     dosenPembimbing1: mapCleanDosen(item.dosenPembimbing1, {
       includeResearchGroup: true,
     }),

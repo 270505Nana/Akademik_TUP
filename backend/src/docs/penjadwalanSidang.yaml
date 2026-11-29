@@ -10,7 +10,8 @@ paths:
         Mengambil daftar pendaftaran sidang untuk penjadwalan.
         - **Admin**: Dapat melihat seluruh data penjadwalan pada periode aktif (atau periode yang dipilih).
         - **Dosen Ketua KK**: Hanya dapat melihat data penjadwalan di mana Dosen Pembimbing 1 berasal dari Research Group (KK) yang dipimpinnya.
-        - Pendaftaran dengan skema `Non Sidang` (`skemaSidangFinal = "Non Sidang"`) dan `Capstone` (`skemaSidangFinal = "Capstone"`) otomatis dikecualikan dari penjadwalan.
+        - Pendaftaran dengan skema `Non Sidang` (`skemaSidangFinal = "Non Sidang"`) otomatis dikecualikan dari penjadwalan.
+        - Pendaftaran dengan skema `Capstone` dikelompokkan berdasarkan judul tugas akhir pada periode yang sama, sehingga field `mahasiswa` dikembalikan sebagai array berisi seluruh anggota kelompok.
       tags:
         - Penjadwalan Sidang
       security:
@@ -48,7 +49,7 @@ paths:
           name: skemaSidang
           schema:
             type: string
-          description: Filter berdasarkan skema sidang final (skemaSidangFinal, contoh Reguler, Sidang Khusus Prodi). Skema "Non Sidang" dan "Capstone" tidak ditampilkan pada endpoint ini.
+          description: Filter berdasarkan skema sidang final (skemaSidangFinal, contoh Reguler, Capstone, Sidang Khusus Prodi). Skema "Non Sidang" tidak ditampilkan pada endpoint ini.
         - in: query
           name: page
           schema:
@@ -81,10 +82,10 @@ paths:
                     isInfoPenjadwalanReaded: false
                     notaDinasUrl: null
                     mahasiswa:
-                      name: Ahmad Dani
-                      nim: "1202200001"
-                      studyProgram:
-                        name: S1 Sistem Informasi
+                      - name: Ahmad Dani
+                        nim: "1202200001"
+                        studyProgram:
+                          name: S1 Sistem Informasi
                     dosenPembimbing1:
                       id: d1a2b3c4-e5f6-7a8b-9c0d-1e2f3a4b5c6d
                       name: Dr. Pembimbing Satu, M.T.
