@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   Search,
   Download,
@@ -18,12 +18,10 @@ import SidebarAdmin    from '../../components/sidebar/SidebarAdmin';
 import CustomAlert     from '../../components/common/CustomAlert';
 import VerifikasiModal from '../../components/admin/permohonanSK/VerifikasiModal';
 import FormulirSKModal from '../../components/admin/permohonanSK/FormulirSKModal';
-import { determineStatus, unwrapResponse } from '../../components/admin/permohonanSK/skHelpers';
+import { determineStatus, isIssuedStatus } from '../../components/admin/permohonanSK/skHelpers';
 
 import {
   getAllSktaRequests,
-  getSktaResponseByRequestId,
-  getSktaResponseUploadByStudentId,
   approvePermohonanSK,
   rejectPermohonanSK,
   getStudyPrograms,
@@ -34,14 +32,35 @@ import { useAuth } from '../../context/AuthContext';
 import '../../style/css/admin/permohonanSK.css';
 
 const STATUS_CONFIG = {
-  'sudah-terbit'    : { label: 'Sudah Terbit',    cls: 'sudah-terbit'    },
-  'belum-terbit'    : { label: 'Belum Terbit',    cls: 'belum-terbit'    },
-  'dalam-proses'    : { label: 'Dalam Proses',    cls: 'dalam-proses'    },
-  'mengirim-revisi' : { label: 'Mengirim Revisi', cls: 'mengirim-revisi' },
+  'menunggu-persetujuan' : { label: 'Menunggu Persetujuan', cls: 'dalam-proses'    },
+  'mengirim-revisi'      : { label: 'Mengirim Revisi',      cls: 'mengirim-revisi' },
+  'perlu-revisi'         : { label: 'Perlu Revisi',         cls: 'belum-terbit'    },
+  'ditolak'              : { label: 'Ditolak',              cls: 'ditolak'         },
+  'disetujui'            : { label: 'Disetujui',            cls: 'sudah-terbit'    },
+  'kedaluwarsa'          : { label: 'Kedaluwarsa',          cls: 'kedaluwarsa'     },
+};
+
+const STATUS_TABS = [
+  { key: '',                     label: 'Semua'                },
+  { key: 'menunggu-persetujuan', label: 'Menunggu Persetujuan' },
+  { key: 'mengirim-revisi',      label: 'Mengirim Revisi'      },
+  { key: 'perlu-revisi',         label: 'Perlu Revisi'         },
+  { key: 'ditolak',              label: 'Ditolak'              },
+  { key: 'disetujui',            label: 'Disetujui'            },
+  { key: 'kedaluwarsa',          label: 'Kedaluwarsa'          },
+];
+
+const STATUS_PRIORITY = {
+  'menunggu-persetujuan': 1,
+  'mengirim-revisi'     : 2,
+  'perlu-revisi'        : 3,
+  'ditolak'             : 4,
+  'disetujui'           : 5,
+  'kedaluwarsa'         : 6,
 };
 
 const StatusBadge = ({ status }) => {
-  const { label, cls } = STATUS_CONFIG[status] || STATUS_CONFIG['belum-terbit'];
+  const { label, cls } = STATUS_CONFIG[status] || STATUS_CONFIG['menunggu-persetujuan'];
   return <span className={`sk-badge ${cls}`}>{label}</span>;
 };
 
@@ -72,10 +91,10 @@ const PermohonanSK = () => {
     return () => clearTimeout(timer);
   }, [search]);
 
-  const showAlert = (type, title, message) => {
+  const showAlert = useCallback((type, title, message) => {
     setAlert({ show: true, type, title, message });
     setTimeout(() => setAlert((p) => ({ ...p, show: false })), 4000);
-  };
+  }, []);
 
   useEffect(() => {
     getStudyPrograms()
@@ -83,66 +102,53 @@ const PermohonanSK = () => {
       .catch(() => {});
   }, []);
 
-  const fetchRequests = async () => {
+  const fetchRequests = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await getAllSktaRequests();
-      const dataList = res?.data ?? res ?? [];
+      const res = await getAllSktaRequests({ limit: 'all' });
+      const rawList = Array.isArray(res) ? res : (res?.data ?? []);
+
+      const sortedNewest = [...rawList].sort(
+        (a, b) => new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime()
+      );
 
       const uniqueLatestRequests = new Map();
-      dataList.forEach((item) => {
+      sortedNewest.forEach((item) => {
         const sid = item.studentId ?? item.mahasiswaId ?? item.student?.id ?? item.mahasiswa?.id;
-        if (!uniqueLatestRequests.has(sid)) {
+        if (sid && !uniqueLatestRequests.has(sid)) {
           uniqueLatestRequests.set(sid, item);
         }
       });
 
-      const enriched = await Promise.all(
-        Array.from(uniqueLatestRequests.values()).map(async (req) => {
-          const sid = req.studentId ?? req.mahasiswaId ?? req.student?.id ?? req.mahasiswa?.id;
+      const normalized = Array.from(uniqueLatestRequests.values()).map((req) => {
+        const sid = req.studentId ?? req.mahasiswaId ?? req.student?.id ?? req.mahasiswa?.id;
+        const prodiName = req.mahasiswa?.studyProgram?.name ?? req.student?.studyProgram?.name ?? '-';
+        const derivedStatus = determineStatus(req);
 
-          const [rawResp, uploadsRaw] = await Promise.all([
-            getSktaResponseByRequestId(req.id).catch(() => null),
-            getSktaResponseUploadByStudentId(sid).catch(() => null),
-          ]);
+        return {
+          ...req,
+          studentId: sid,
+          prodiName,
+          derivedStatus,
+          sktaResponse: req.sktaUploadPath ? req : null,
+          tanggal: req.createdAt ?? req.updatedAt ?? null,
+        };
+      });
 
-          const sktaResponse = unwrapResponse(rawResp);
-          const skUploads = uploadsRaw?.data ?? uploadsRaw ?? [];
-          const prodiName = req.mahasiswa?.studyProgram?.name ?? req.student?.studyProgram?.name ?? '-';
-
-          const tanggal =
-            req.sktaRequestUploads?.[0]?.createdAt ??
-            skUploads?.[0]?.createdAt ??
-            sktaResponse?.createdAt ??
-            req.createdAt ??
-            req.updatedAt ??
-            null;
-
-          return { ...req, studentId: sid, sktaResponse, skUploads, prodiName, tanggal };
-        })
-      );
-
-      setRequests(enriched);
+      setRequests(normalized);
     } catch (err) {
       if ([401, 403].includes(err.response?.status)) logout();
       setRequests([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, [logout]);
 
   useEffect(() => {
     if (user?.role === 'ADMIN') fetchRequests();
-  }, [user]);
+  }, [user, fetchRequests]);
 
-  const getStatus = (r) => determineStatus(r.sktaResponse, r.skUploads, r);
-
-  const STATUS_SORT_PRIORITY = {
-    'dalam-proses'   : 1,
-    'belum-terbit'   : 2,
-    'mengirim-revisi': 3,
-    'sudah-terbit'   : 4,
-  };
+  const getStatus = (r) => r.derivedStatus || determineStatus(r);
 
   const handleSort = (field) => {
     setSort((prev) => {
@@ -152,9 +158,40 @@ const PermohonanSK = () => {
     });
   };
 
+  const tabCounts = useMemo(() => {
+    const counts = {
+      '': 0,
+      'menunggu-persetujuan': 0,
+      'mengirim-revisi': 0,
+      'perlu-revisi': 0,
+      'ditolak': 0,
+      'disetujui': 0,
+      'kedaluwarsa': 0,
+    };
+
+    requests.forEach((r) => {
+      const st = getStatus(r);
+      if (counts[st] !== undefined) {
+        counts[st] += 1;
+      }
+      if (!isIssuedStatus(st)) {
+        counts[''] += 1;
+      }
+    });
+
+    return counts;
+  }, [requests]);
+
   const filteredSorted = useMemo(
     () =>
       [...requests]
+        .filter((r) => {
+          const st = getStatus(r);
+          if (!filterStatus) {
+            return !isIssuedStatus(st);
+          }
+          return st === filterStatus;
+        })
         .filter((r) => {
           if (!searchDebounced) return true;
           const name = (r.mahasiswa?.name || r.student?.name || '').toLowerCase();
@@ -162,7 +199,6 @@ const PermohonanSK = () => {
           return name.includes(searchDebounced) || nim.includes(searchDebounced);
         })
         .filter((r) => !filterProdi || r.prodiName === filterProdi)
-        .filter((r) => !filterStatus || getStatus(r) === filterStatus)
         .sort((a, b) => {
           if (sort.field === 'name') {
             const na = (a.mahasiswa?.name || a.student?.name || '').toLowerCase();
@@ -177,17 +213,13 @@ const PermohonanSK = () => {
             return sort.dir === 'asc' ? cmp : -cmp;
           }
           if (sort.field === 'status') {
-            const pa = STATUS_SORT_PRIORITY[getStatus(a)] || 99;
-            const pb = STATUS_SORT_PRIORITY[getStatus(b)] || 99;
+            const pa = STATUS_PRIORITY[getStatus(a)] || 99;
+            const pb = STATUS_PRIORITY[getStatus(b)] || 99;
             return sort.dir === 'asc' ? pa - pb : pb - pa;
           }
-          const order = {
-            'mengirim-revisi': 1,
-            'dalam-proses'   : 2,
-            'belum-terbit'   : 3,
-            'sudah-terbit'   : 4,
-          };
-          return (order[getStatus(a)] || 99) - (order[getStatus(b)] || 99);
+          const priorityDiff = (STATUS_PRIORITY[getStatus(a)] || 99) - (STATUS_PRIORITY[getStatus(b)] || 99);
+          if (priorityDiff !== 0) return priorityDiff;
+          return new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime();
         }),
     [requests, searchDebounced, filterProdi, filterStatus, sort]
   );
@@ -215,20 +247,16 @@ const PermohonanSK = () => {
     if (!studentId) return showAlert('error', 'Error', 'Student ID tidak ditemukan');
 
     try {
-      const [rawResp, uploadsRaw, reqData, evUploads] = await Promise.all([
-        getSktaResponseByRequestId(item.id).catch(() => null),
-        getSktaResponseUploadByStudentId(studentId).catch(() => null),
-        getSKTARequest(studentId).catch(() => null),
+      const [reqData, evUploads] = await Promise.all([
+        getSKTARequest(studentId).catch(() => item),
         getEvidenceUploadsByStudentId(studentId).catch(() => []),
       ]);
 
-      const unwrapped = unwrapResponse(rawResp);
-      const skUploads = uploadsRaw?.data ?? uploadsRaw ?? [];
-      setExistingResponse(unwrapped ? { ...unwrapped, skUploads } : null);
+      setExistingResponse(item.sktaUploadPath ? item : null);
 
       setSelectedVerifikasi({
         ...item,
-        sktaRequest: reqData,
+        sktaRequest: reqData || item,
         evidenceUploads: evUploads,
         initialStep,
       });
@@ -317,28 +345,16 @@ const PermohonanSK = () => {
 
                 <div className="sk-toolbar-row">
                   <div className="sk-status-tabs">
-                    {[
-                      { key: '', label: 'Semua' },
-                      { key: 'dalam-proses', label: 'Dalam Proses' },
-                      { key: 'mengirim-revisi', label: 'Mengirim Revisi' },
-                      { key: 'belum-terbit', label: 'Belum Terbit' },
-                      { key: 'sudah-terbit', label: 'Sudah Terbit' },
-                    ].map(({ key, label }) => {
-                      const count =
-                        key === ''
-                          ? requests.length
-                          : requests.filter((r) => getStatus(r) === key).length;
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          className={`sk-status-tab ${filterStatus === key ? 'active' : ''}`}
-                          onClick={() => setFilterStatus(key)}
-                        >
-                          {label} <span className="sk-tab-count">({count})</span>
-                        </button>
-                      );
-                    })}
+                    {STATUS_TABS.map(({ key, label }) => (
+                      <button
+                        key={key}
+                        type="button"
+                        className={`sk-status-tab ${filterStatus === key ? 'active' : ''}`}
+                        onClick={() => setFilterStatus(key)}
+                      >
+                        {label} <span className="sk-tab-count">({tabCounts[key] ?? 0})</span>
+                      </button>
+                    ))}
 
                     <div className="sk-prodi-dropdown" ref={prodiDropdownRef}>
                       <button
@@ -499,7 +515,7 @@ const PermohonanSK = () => {
                             </td>
                             <td className="text-center action-buttons">
                               <div className="sk-action-inner">
-                                {status === 'sudah-terbit' ? (
+                                {isIssuedStatus(status) ? (
                                   <button
                                     type="button"
                                     className="btn-export-sk sm"
@@ -508,7 +524,7 @@ const PermohonanSK = () => {
                                     Export FormulirSKTA
                                   </button>
                                 ) : (
-                                  <span className="sk-action-empty">—</span>
+                                  <span className="sk-action-empty">-</span>
                                 )}
                               </div>
                             </td>
@@ -565,7 +581,7 @@ const PermohonanSK = () => {
           <VerifikasiModal
             selectedPermohonan={selectedVerifikasi}
             existingResponse={existingResponse}
-            isReadOnly={getStatus(selectedVerifikasi) === 'sudah-terbit'}
+            isReadOnly={isIssuedStatus(getStatus(selectedVerifikasi))}
             onClose={handleCloseVerifikasi}
             onSave={handleSaveVerifikasi}
           />

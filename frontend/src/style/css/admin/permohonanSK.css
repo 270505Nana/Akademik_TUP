@@ -1,6 +1,4 @@
-/* ==========================================================
-   ROOT & LAYOUT (FLUSH DENGAN SIDEBAR TANPA GAP)
-   ========================================================== */
+/* ROOT & LAYOUT */
 html,
 body,
 #root {
@@ -15,6 +13,8 @@ body,
   display: flex;
   min-height: 100vh;
   width: 100%;
+  margin: 0 !important;
+  padding: 0 !important;
   background: #F4F6FB;
   overflow-x: hidden;
 }
@@ -23,13 +23,14 @@ body,
 .admin-main {
   flex: 1;
   min-width: 0;
-  width: calc(100% - 200px);
-  margin-left: 200px;
-  padding: 0;
+  width: calc(100% - var(--sidebar-width, 196px)) !important;
+  max-width: calc(100% - var(--sidebar-width, 196px)) !important;
+  margin-left: var(--sidebar-width, 196px) !important;
+  padding: 0 !important;
   background: #F4F6FB;
   display: flex;
   flex-direction: column;
-  transition: margin-left 0.3s ease, width 0.3s ease;
+  transition: margin-left 0.22s cubic-bezier(.4, 0, .2, 1), width 0.22s cubic-bezier(.4, 0, .2, 1);
 }
 
 .sk-main-content .page-wrapper {
@@ -42,6 +43,7 @@ body,
   background: #F4F6FB !important;
   border-top-left-radius: 0 !important;
   box-sizing: border-box;
+  zoom: 0.78;
 }
 
 .sk-main-content .top-bar-red {
@@ -49,19 +51,31 @@ body,
   max-width: 100% !important;
   background-color: #C0182A;
   margin: 0 !important;
+  padding: 20px 32px;
   overflow: hidden;
   box-sizing: border-box;
 }
 
 .sk-main-content .top-bar-red h1 {
   margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+  color: #fff;
 }
 
 .sk-main-content .content-container {
   width: 100% !important;
   max-width: 100% !important;
   min-width: 0;
+  padding: 22px 32px 40px;
   box-sizing: border-box;
+}
+
+.sk-main-content .page-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: #0F172A;
+  margin: 0 0 16px 0;
 }
 
 .sk-main-content .card-main {
@@ -73,13 +87,11 @@ body,
 }
 
 .sk-card-body-filter {
-  padding-bottom: 0 !important;
+  padding: 16px 20px 0 !important;
   overflow: visible !important;
 }
 
-/* ==========================================================
-   MOBILE / SPLIT-SCREEN TOPBAR (<= 991.98px / 50% CHROME)
-   ========================================================== */
+/* MOBILE & SPLIT-SCREEN TOPBAR */
 .mobile-menu-bar,
 .sk-mobile-topbar {
   display: none;
@@ -122,9 +134,7 @@ body,
   letter-spacing: 0.3px;
 }
 
-/* ==========================================================
-   FILTER BAR, STATUS TABS & DROPDOWN PRODI
-   ========================================================== */
+/* FILTER BAR, STATUS TABS & DROPDOWN PRODI */
 .sk-filter-section {
   padding: 20px 20px 0;
   display: flex;
@@ -159,10 +169,10 @@ body,
 
 .sk-search-input {
   width: 100%;
-  padding: 10px 16px 10px 40px;
+  padding: 9px 14px 9px 38px;
   border: 1px solid #CBD5E1;
   border-radius: 8px;
-  font-size: 13px;
+  font-size: 12.5px;
   color: #1E293B;
   background: #F8FAFC;
   transition: all 0.2s;
@@ -185,16 +195,16 @@ body,
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
   border-bottom: 1px solid #F1F5F9;
-  padding: 12px 0 14px;
+  padding: 12px 0;
   overflow: visible;
 }
 
 .sk-status-tabs {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: wrap;
   flex: 1 1 auto;
   min-width: 0;
@@ -211,13 +221,13 @@ body,
 .sk-status-tab {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
+  gap: 5px;
+  padding: 5px 10px;
   border: 1.5px solid #E2E8F0;
   border-radius: 9999px;
   background: #F8FAFC;
   color: #64748B;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.18s ease;
@@ -242,11 +252,11 @@ body,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 20px;
-  height: 18px;
-  padding: 0 5px;
+  min-width: 17px;
+  height: 16px;
+  padding: 0 4px;
   border-radius: 9999px;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
   background: rgba(0, 0, 0, 0.08);
   transition: background 0.18s;
@@ -265,14 +275,14 @@ body,
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  min-width: 135px;
-  max-width: 220px;
-  padding: 6px 12px;
+  gap: 6px;
+  min-width: 118px;
+  max-width: 200px;
+  padding: 5px 10px;
   border-radius: 999px;
   border: 1.5px solid #E2E8F0;
   background: #fff;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   color: #475569;
   cursor: pointer;
@@ -357,12 +367,12 @@ body,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding: 9px 16px;
+  gap: 6px;
+  padding: 7px 13px;
   background: #fff;
   border: 1px solid #CBD5E1;
   border-radius: 8px;
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 600;
   color: #1E293B;
   cursor: pointer;
@@ -378,8 +388,8 @@ body,
 }
 
 .btn-export-sk.sm {
-  padding: 6px 13px;
-  font-size: 11.5px;
+  padding: 5px 11px;
+  font-size: 11px;
   font-weight: 700;
   border-radius: 6px;
 }
@@ -390,9 +400,7 @@ body,
   margin: 0;
 }
 
-/* ==========================================================
-   TABLE RESPONSIVE (TANPA TRUNCATE "..." PADA BADGE)
-   ========================================================== */
+/* TABLE RESPONSIVE */
 .sk-table-wrap {
   width: 100%;
   max-width: 100%;
@@ -410,18 +418,18 @@ body,
 
 .sk-table thead tr {
   background: #F8FAFC;
-  height: 46px;
+  height: 42px;
 }
 
 .sk-table th {
-  padding: 10px 14px;
+  padding: 9px 14px;
   text-align: left;
   font-size: 10.5px;
   font-weight: 700;
   color: #475569;
   text-transform: uppercase;
   letter-spacing: 0.4px;
-  border-bottom: 2px solid #CBD5E1;
+  border-bottom: 1.5px solid #E2E8F0;
   white-space: nowrap;
   vertical-align: middle;
   box-sizing: border-box;
@@ -452,7 +460,7 @@ body,
 }
 
 .sk-table tbody tr {
-  height: 64px;
+  height: 56px;
   transition: background 0.15s;
 }
 
@@ -461,7 +469,7 @@ body,
 }
 
 .sk-table td {
-  padding: 10px 14px;
+  padding: 9px 14px;
   color: #1E293B;
   border-bottom: 1px solid #E2E8F0;
   vertical-align: middle;
@@ -475,7 +483,7 @@ body,
 
 .sk-table-state-cell {
   text-align: center;
-  padding: 48px 16px !important;
+  padding: 40px 16px !important;
   color: #64748B;
   font-size: 13px;
 }
@@ -485,14 +493,14 @@ body,
   color: #0F172A;
   font-size: 12.5px;
   line-height: 1.3;
-  max-width: 210px;
+  max-width: 220px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .sk-mhs-nim {
-  font-size: 11.5px;
+  font-size: 11px;
   color: #64748B;
   margin-top: 2px;
 }
@@ -502,21 +510,19 @@ body,
   font-size: 12.5px;
   color: #334155;
   font-weight: 500;
-  max-width: 220px;
+  max-width: 240px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   vertical-align: middle;
 }
 
-/* ==========================================================
-   BADGES (KATEGORI & STATUS BERKAS)
-   ========================================================== */
+/* BADGES */
 .sk-category-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 26px;
+  height: 25px;
   padding: 0 12px;
   border-radius: 9999px;
   font-size: 11px;
@@ -542,7 +548,7 @@ body,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 26px;
+  height: 25px;
   padding: 0 12px;
   border-radius: 9999px;
   font-size: 11px;
@@ -577,6 +583,18 @@ body,
   background: #EEF2FF;
   color: #4F46E5;
   border: 1px solid #C7D2FE;
+}
+
+.sk-badge.ditolak {
+  background-color: #FEE2E2;
+  color: #B91C1C;
+  border: 1px solid #FECACA;
+}
+
+.sk-badge.kedaluwarsa {
+  background-color: #F3E8FF;
+  color: #6D28D9;
+  border: 1px solid #DDD6FE;
 }
 
 .btn-evidence {
@@ -615,14 +633,12 @@ body,
   font-style: italic;
 }
 
-/* ==========================================================
-   TABLE FOOTER & PAGINATION
-   ========================================================== */
+/* TABLE FOOTER & PAGINATION */
 .sk-table-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 20px;
+  padding: 12px 20px;
   border-top: 1px solid #E2E8F0;
   background: #FAFAFA;
   flex-wrap: wrap;
@@ -630,7 +646,7 @@ body,
 }
 
 .sk-page-info {
-  font-size: 12.5px;
+  font-size: 12px;
   color: #64748B;
 }
 
@@ -645,8 +661,8 @@ body,
 }
 
 .btn-page {
-  min-width: 30px;
-  height: 30px;
+  min-width: 28px;
+  height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -654,7 +670,7 @@ body,
   border-radius: 6px;
   background: #fff;
   color: #374151;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s;
@@ -677,9 +693,7 @@ body,
   border-color: #C0182A;
 }
 
-/* ==========================================================
-   ALERT OVERLAY
-   ========================================================== */
+/* ALERT OVERLAY */
 .alert-overlay {
   position: fixed;
   bottom: 24px;
@@ -689,21 +703,19 @@ body,
   max-width: 360px;
 }
 
-/* ==========================================================
-   RESPONSIVE BREAKPOINTS (50% CHROME / TABLET / MOBILE)
-   ========================================================== */
+/* RESPONSIVE BREAKPOINTS */
 @media (max-width: 1200px) {
   .sk-table th,
   .sk-table td {
-    padding: 9px 10px;
+    padding: 8px 10px;
   }
 
   .sk-mhs-name {
-    max-width: 165px;
+    max-width: 175px;
   }
 
   .sk-prodi-text {
-    max-width: 170px;
+    max-width: 185px;
   }
 }
 
@@ -712,6 +724,11 @@ body,
   .admin-main {
     margin-left: 0 !important;
     width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .sk-main-content .page-wrapper {
+    zoom: 1;
   }
 
   .mobile-menu-bar,
@@ -744,8 +761,8 @@ body,
   }
 
   .sk-status-tab {
-    font-size: 11.5px;
-    padding: 5px 10px;
+    font-size: 11px;
+    padding: 5px 9px;
   }
 
   .sk-prodi-dropdown {
