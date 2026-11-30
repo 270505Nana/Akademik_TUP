@@ -33,6 +33,74 @@ export const isSameCapstoneGroup = (regA, regB) => {
 };
 
 /**
+ * Mengelompokkan daftar pendaftaran sidang:
+ * - Non-Capstone: 1 pendaftaran = 1 grup
+ * - Capstone: pendaftaran dengan judul yang sama digabung menjadi 1 grup
+ */
+export const groupPenjadwalanSidangRegistrations = (registrations = []) => {
+  const groups = [];
+
+  for (const reg of registrations) {
+    if (!isCapstoneScheme(reg)) {
+      groups.push({ representative: reg, members: [reg] });
+      continue;
+    }
+
+    const existingGroup = groups.find(
+      (g) =>
+        isCapstoneScheme(g.representative) &&
+        g.representative.sidangPeriodId === reg.sidangPeriodId &&
+        isSameCapstoneGroup(g.representative, reg),
+    );
+
+    if (existingGroup) {
+      existingGroup.members.push(reg);
+    } else {
+      groups.push({ representative: reg, members: [reg] });
+    }
+  }
+
+  return groups.map((g) =>
+    g.members.length > 1
+      ? { ...g.representative, capstoneMembers: g.members }
+      : g.representative,
+  );
+};
+
+/**
+ * Mencari seluruh anggota kelompok Capstone pada periode dan judul yang sama.
+ * Jika bukan Capstone, mengembalikan [registration].
+ */
+export const findCapstoneGroupMembers = async (registration) => {
+  if (!registration || !isCapstoneScheme(registration)) {
+    return registration ? [registration] : [];
+  }
+
+  const candidates = await prisma.sidangRegistration.findMany({
+    where: {
+      deletedAt: null,
+      isDraft: false,
+      sidangPeriodId: registration.sidangPeriodId,
+    },
+    include: {
+      mahasiswa: { include: { user: true } },
+      dosenPembimbing1: { include: { user: true } },
+      dosenPembimbing2: { include: { user: true } },
+      dosenPenguji1: { include: { user: true } },
+      dosenPenguji2: { include: { user: true } },
+      sidangPeriod: true,
+    },
+    orderBy: { createdAt: "asc" },
+  });
+
+  const members = candidates.filter(
+    (c) => c.id === registration.id || isSameCapstoneGroup(registration, c),
+  );
+
+  return members.length > 0 ? members : [registration];
+};
+
+/**
  * Helper untuk memeriksa bentrok jadwal (jarak 2 jam) antara ruangan dan dosen
  */
 export const checkJadwalConflict = async ({
