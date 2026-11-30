@@ -567,9 +567,11 @@ describe("Penjadwalan Sidang - Skema Capstone & Validasi Konflik", () => {
       expect(mapped.updatedAt).toBeUndefined();
       expect(mapped.mahasiswa).toEqual([
         {
+          sidangRegistrationId: "reg-map-1",
           name: "Ahmad",
           nim: null,
           studyProgram: null,
+          notaDinasUrl: null,
         },
       ]);
     });
@@ -708,8 +710,20 @@ describe("Penjadwalan Sidang - Skema Capstone & Validasi Konflik", () => {
       expect(res.body.pagination.total).toBe(1);
       expect(res.body.data).toHaveLength(1);
       expect(res.body.data[0].mahasiswa).toEqual([
-        { name: "Ahmad", nim: "1201", studyProgram: { name: "SI" } },
-        { name: "Budi", nim: "1202", studyProgram: { name: "SI" } },
+        {
+          sidangRegistrationId: "cap-1",
+          name: "Ahmad",
+          nim: "1201",
+          studyProgram: { name: "SI" },
+          notaDinasUrl: null,
+        },
+        {
+          sidangRegistrationId: "cap-2",
+          name: "Budi",
+          nim: "1202",
+          studyProgram: { name: "SI" },
+          notaDinasUrl: null,
+        },
       ]);
     });
 
