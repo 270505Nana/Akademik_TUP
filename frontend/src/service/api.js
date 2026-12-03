@@ -1055,4 +1055,72 @@ export const cancelRequest = async (id) => {
   return response.data;
 };
 
+export const exportSktaZip = async (params = {}) => {
+  const cleanParams = {};
+
+  if (params.startDate && String(params.startDate).trim() !== "") {
+    cleanParams.startDate = String(params.startDate).trim();
+  }
+  if (params.endDate && String(params.endDate).trim() !== "") {
+    cleanParams.endDate = String(params.endDate).trim();
+  }
+  if (params.dateField && String(params.dateField).trim() !== "") {
+    cleanParams.dateField = String(params.dateField).trim();
+  }
+  if (params.studyProgramId && String(params.studyProgramId).trim() !== "") {
+    cleanParams.studyProgramId = String(params.studyProgramId).trim();
+  }
+  if (params.tahunAngkatan !== undefined && params.tahunAngkatan !== null && String(params.tahunAngkatan).trim() !== "") {
+    cleanParams.tahunAngkatan = Number(params.tahunAngkatan);
+  }
+  if (params.kelasAsal && String(params.kelasAsal).trim() !== "") {
+    cleanParams.kelasAsal = String(params.kelasAsal).trim();
+  }
+  if (params.category && String(params.category).trim() !== "") {
+    cleanParams.category = String(params.category).trim();
+  }
+
+  try {
+    const response = await api.get("/api/permohonan-skta/export-skta", {
+      params: cleanParams,
+      responseType: "blob",
+    });
+
+    if (response.data?.type === "application/json") {
+      const errorText = await response.data.text();
+      const errorJson = JSON.parse(errorText);
+      throw new Error(errorJson.message || "Gagal mengekspor arsip SKTA.");
+    }
+
+    let filename = null;
+    const disposition = response.headers?.["content-disposition"];
+    if (disposition && disposition.includes("filename=")) {
+      const filenameMatch = disposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+      if (filenameMatch && filenameMatch[1]) {
+        filename = filenameMatch[1].replace(/['"]/g, "").trim();
+      }
+    }
+
+    const blob = response.data;
+    if (blob && filename) {
+      blob.filename = filename;
+    }
+    return blob;
+  } catch (err) {
+    if (err.response?.data instanceof Blob) {
+      try {
+        const errorText = await err.response.data.text();
+        const errorJson = JSON.parse(errorText);
+        throw new Error(errorJson.message || "Tidak ada file SKTA yang sesuai dengan filter.");
+      } catch (parseErr) {
+        if (parseErr instanceof SyntaxError) {
+          throw new Error("Gagal memproses file ZIP dari server.");
+        }
+        throw parseErr;
+      }
+    }
+    throw err;
+  }
+};
+
 export default api;

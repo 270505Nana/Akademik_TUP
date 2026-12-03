@@ -19,6 +19,7 @@ import CustomAlert     from '../../components/common/CustomAlert';
 import VerifikasiModal from '../../components/admin/permohonanSK/VerifikasiModal';
 import FormulirSKModal from '../../components/admin/permohonanSK/FormulirSKModal';
 import { determineStatus, isIssuedStatus } from '../../components/admin/permohonanSK/skHelpers';
+import Exportsktamodal from '../../components/admin/permohonanSK/Exportsktamodal';
 
 import {
   getAllSktaRequests,
@@ -27,6 +28,7 @@ import {
   getStudyPrograms,
   getSKTARequest,
   getEvidenceUploadsByStudentId,
+  exportSktaZip,
 } from '../../service/api';
 import { useAuth } from '../../context/AuthContext';
 import '../../style/css/admin/permohonanSK.css';
@@ -84,6 +86,8 @@ const PermohonanSK = () => {
   const [selectedVerifikasi, setSelectedVerifikasi] = useState(null);
   const [existingResponse,   setExistingResponse]   = useState(null);
   const [formulirItem,       setFormulirItem]       = useState(null);
+  const [showExportModal,    setShowExportModal]    = useState(false);
+  const [isExportingZip,     setIsExportingZip]     = useState(false);
   const [alert,              setAlert]              = useState({ show: false, type: '', title: '', message: '' });
 
   useEffect(() => {
@@ -308,6 +312,30 @@ const PermohonanSK = () => {
     }
   };
 
+  const handleExportSktaZip = async (filterParams) => {
+    setIsExportingZip(true);
+    try {
+      const blob = await exportSktaZip(filterParams);
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      link.href = url;
+      link.setAttribute('download', blob.filename || `SKTA_Export_${todayStr}.zip`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+
+      setShowExportModal(false);
+      showAlert('success', 'Berhasil', 'Arsip SKTA (ZIP) berhasil diunduh.');
+    } catch (err) {
+      showAlert('error', 'Gagal Ekspor', err?.message || 'Gagal mengunduh arsip SKTA (ZIP).');
+    } finally {
+      setIsExportingZip(false);
+    }
+  };
+
   return (
     <div className="sk-page-root">
       <SidebarAdmin isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
@@ -411,7 +439,7 @@ const PermohonanSK = () => {
                     <button
                       type="button"
                       className="btn-export-sk sm"
-                      onClick={() => showAlert('success', 'Export', 'Data sedang disiapkan...')}
+                      onClick={() => setShowExportModal(true)}
                     >
                       <Download size={14} /> Expor SK TA MHS
                     </button>
@@ -592,6 +620,18 @@ const PermohonanSK = () => {
             item={formulirItem}
             existingResponse={formulirItem.sktaResponse}
             onClose={() => setFormulirItem(null)}
+          />
+        )}
+
+        {showExportModal && (
+          <Exportsktamodal
+            isOpen={showExportModal}
+            onClose={() => setShowExportModal(false)}
+            onExport={handleExportSktaZip}
+            isExporting={isExportingZip}
+            prodiList={prodiList}
+            defaultProdi={filterProdi}
+            defaultStatus={filterStatus}
           />
         )}
       </AnimatePresence>
