@@ -82,10 +82,12 @@ paths:
                     isInfoPenjadwalanReaded: false
                     notaDinasUrl: null
                     mahasiswa:
-                      - name: Ahmad Dani
+                      - sidangRegistrationId: d1a2b3c4-e5f6-7a8b-9c0d-1e2f3a4b5c6d
+                        name: Ahmad Dani
                         nim: "1202200001"
                         studyProgram:
                           name: S1 Sistem Informasi
+                        notaDinasUrl: null
                     dosenPembimbing1:
                       id: d1a2b3c4-e5f6-7a8b-9c0d-1e2f3a4b5c6d
                       name: Dr. Pembimbing Satu, M.T.

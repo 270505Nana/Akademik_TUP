@@ -1,9 +1,12 @@
-const mapCleanMahasiswa = (mhs) => {
+const mapCleanMahasiswa = (member) => {
+  const mhs = member?.mahasiswa;
   if (!mhs) return null;
   return {
+    sidangRegistrationId: member.id,
     name: mhs.name ?? mhs.user?.name ?? null,
     nim: mhs.nim ?? null,
     studyProgram: mhs.studyProgram ? { name: mhs.studyProgram.name } : null,
+    notaDinasUrl: member.notaDinasUrl ?? null,
   };
 };
 
@@ -48,7 +51,7 @@ export const mapPenjadwalanSidangToFrontend = (item) => {
       : [item];
 
   const mahasiswa = members
-    .map((member) => mapCleanMahasiswa(member.mahasiswa))
+    .map((member) => mapCleanMahasiswa(member))
     .filter(Boolean);
 
   return {
