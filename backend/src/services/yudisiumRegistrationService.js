@@ -1265,19 +1265,10 @@ export const getDownloadFileInfo = async (uploadId) => {
 /**
  * Menyetujui pendaftaran yudisium (Admin Response)
  */
-export const approveYudisiumRegistration = async (
-  {
-    id,
-    adminId,
-    yudisiumPeriodId,
-    yudisiumRegistrationUploadIds,
-    pengajuanCumlaudeFinal,
-    skemaCumlaudeFinal,
-    statusKelulusan,
-    message,
-  },
-  req,
-) => {
+/**
+ * Helper internal untuk mengambil pendaftaran yudisium dan admin penanggung jawab.
+ */
+const findYudisiumAndAdmin = async (id, adminId) => {
   const registration = await prisma.yudisiumRegistration.findUnique({
     where: { id },
     include: {
@@ -1305,6 +1296,86 @@ export const approveYudisiumRegistration = async (
     throw error;
   }
 
+  return { registration, admin };
+};
+
+/**
+ * Menyetujui berkas pendaftaran yudisium (Admin Response)
+ */
+export const approveYudisiumRegistration = async (
+  { id, adminId, yudisiumRegistrationUploadIds, message },
+  req,
+) => {
+  const { admin } = await findYudisiumAndAdmin(id, adminId);
+
+  const existingUploads = await prisma.yudisiumRegistrationUpload.findMany({
+    where: { yudisiumRegistrationId: id },
+    select: { id: true, isValid: true },
+  });
+
+  if (Array.isArray(yudisiumRegistrationUploadIds)) {
+    const validIdSet = new Set(yudisiumRegistrationUploadIds);
+    const hasInvalidDocument = existingUploads.some(
+      (upload) => !validIdSet.has(upload.id),
+    );
+
+    if (hasInvalidDocument) {
+      const error = new Error(
+        "Seluruh dokumen harus valid sebelum menyetujui pendaftaran yudisium",
+      );
+      error.statusCode = 400;
+      throw error;
+    }
+
+    await prisma.yudisiumRegistrationUpload.updateMany({
+      where: {
+        yudisiumRegistrationId: id,
+        id: { in: yudisiumRegistrationUploadIds },
+      },
+      data: { isValid: true },
+    });
+  } else if (existingUploads.some((upload) => !upload.isValid)) {
+    const error = new Error(
+      "Seluruh dokumen harus valid sebelum menyetujui pendaftaran yudisium",
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const updatedRegistration = await prisma.yudisiumRegistration.update({
+    where: { id },
+    data: {
+      adminId: admin.id,
+      status: "Menunggu Sidang Yudisium",
+      message:
+        typeof message === "string" && message.trim() !== ""
+          ? message.trim()
+          : null,
+      isEdit: null,
+    },
+    include: yudisiumInclude,
+  });
+
+  return mapYudisiumRegistrationToFrontend(updatedRegistration, req);
+};
+
+/**
+ * Finalisasi hasil sidang yudisium (Admin Response)
+ */
+export const finalizeYudisiumRegistration = async (
+  {
+    id,
+    adminId,
+    yudisiumPeriodId,
+    pengajuanCumlaudeFinal,
+    skemaCumlaudeFinal,
+    statusKelulusan,
+    message,
+  },
+  req,
+) => {
+  const { registration, admin } = await findYudisiumAndAdmin(id, adminId);
+
   const period = await prisma.yudisiumPeriod.findUnique({
     where: { id: yudisiumPeriodId },
   });
@@ -1315,41 +1386,9 @@ export const approveYudisiumRegistration = async (
     throw error;
   }
 
-  if (Array.isArray(yudisiumRegistrationUploadIds)) {
-    await prisma.yudisiumRegistrationUpload.updateMany({
-      where: {
-        yudisiumRegistrationId: id,
-        id: { in: yudisiumRegistrationUploadIds },
-      },
-      data: { isValid: true },
-    });
-
-    await prisma.yudisiumRegistrationUpload.updateMany({
-      where: {
-        yudisiumRegistrationId: id,
-        id: { notIn: yudisiumRegistrationUploadIds },
-      },
-      data: { isValid: false },
-    });
-  }
-
-  const finalPengajuanCumlaude =
-    typeof pengajuanCumlaudeFinal === "string" &&
-    pengajuanCumlaudeFinal.trim() !== ""
-      ? pengajuanCumlaudeFinal.trim()
-      : null;
-
-  const finalSkemaCumlaude =
-    typeof skemaCumlaudeFinal === "string" && skemaCumlaudeFinal.trim() !== ""
-      ? skemaCumlaudeFinal.trim()
-      : null;
-
-  const hasCumlaudeFinal = Boolean(
-    finalPengajuanCumlaude && finalSkemaCumlaude,
-  );
-  const status = hasCumlaudeFinal
-    ? "Hasil Sidang Ditetapkan"
-    : "Menunggu Sidang Yudisium";
+  const finalPengajuanCumlaude = pengajuanCumlaudeFinal.trim();
+  const finalSkemaCumlaude = skemaCumlaudeFinal.trim();
+  const finalStatusKelulusan = statusKelulusan.trim();
 
   const effectiveIpk = registration.ipk ?? registration.mahasiswa?.ipk ?? null;
   const predikatYudisium = generatePredikatYudisium(
@@ -1364,19 +1403,17 @@ export const approveYudisiumRegistration = async (
       yudisiumPeriodId,
       pengajuanCumlaudeFinal: finalPengajuanCumlaude,
       skemaCumlaudeFinal: finalSkemaCumlaude,
-      status,
+      status: "Hasil Sidang Ditetapkan",
       predikatYudisium,
-      statusKelulusan:
-        typeof statusKelulusan === "string"
-          ? statusKelulusan.trim() || null
-          : statusKelulusan === null
-            ? null
-            : undefined,
-      message:
-        typeof message === "string" && message.trim() !== ""
-          ? message.trim()
-          : null,
-      isEdit: null,
+      statusKelulusan: finalStatusKelulusan,
+      ...(message !== undefined
+        ? {
+            message:
+              typeof message === "string" && message.trim() !== ""
+                ? message.trim()
+                : null,
+          }
+        : {}),
     },
     include: yudisiumInclude,
   });
