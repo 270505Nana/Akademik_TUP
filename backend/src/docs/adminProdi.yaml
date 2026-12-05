@@ -1,0 +1,290 @@
+tags:
+  - name: Admin Prodi
+    description: Manajemen akun Admin Prodi oleh Admin dan Kaprodi
+
+paths:
+  /api/admin-prodi:
+    get:
+      summary: Daftar Admin Prodi
+      description: Mengambil daftar Admin Prodi dengan pagination, search, filter program studi, dan sorting. Kaprodi hanya dapat melihat Admin Prodi pada program studinya sendiri.
+      tags:
+        - Admin Prodi
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: search
+          schema:
+            type: string
+          description: Pencarian berdasarkan nama, email, username, atau nama program studi
+        - in: query
+          name: studyProgramId
+          schema:
+            type: string
+          description: Filter berdasarkan ID program studi (khusus Admin)
+        - in: query
+          name: sort
+          schema:
+            type: string
+            enum: [newest, oldest]
+            default: newest
+          description: Urutan data berdasarkan waktu pembuatan
+        - $ref: "#/components/parameters/pageQueryParam"
+        - $ref: "#/components/parameters/limitQueryParam"
+      responses:
+        "200":
+          description: Daftar Admin Prodi berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AdminProdiItem"
+                  pagination:
+                    $ref: "#/components/schemas/PaginationMeta"
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden
+
+    post:
+      summary: Buat Akun Admin Prodi
+      description: Membuat akun Admin Prodi baru. Email wajib menggunakan domain telkomuniversity.ac.id. Untuk Admin, studyProgramId wajib diisi; untuk Kaprodi, studyProgramId diambil otomatis dari program studi Kaprodi. Password dibuat otomatis dengan pola password_<username_email>.
+      tags:
+        - Admin Prodi
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAdminProdiRequest"
+      responses:
+        "201":
+          description: Admin Prodi berhasil dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Admin Prodi berhasil dibuat
+                  data:
+                    $ref: "#/components/schemas/AdminProdiItem"
+                  generatedPassword:
+                    type: string
+                    example: password_admin.if
+        "400":
+          description: Validation error atau data duplikat
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden
+        "404":
+          description: Program studi tidak ditemukan
+
+  /api/admin-prodi/{id}:
+    get:
+      summary: Detail Admin Prodi
+      description: Mengambil detail Admin Prodi berdasarkan ID.
+      tags:
+        - Admin Prodi
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: ID Admin Prodi
+      responses:
+        "200":
+          description: Detail Admin Prodi berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AdminProdiItem"
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden
+        "404":
+          description: Data Admin Prodi tidak ditemukan
+
+    put:
+      summary: Update Admin Prodi
+      description: Memperbarui data Admin Prodi. Kaprodi hanya dapat mengubah Admin Prodi pada program studinya sendiri.
+      tags:
+        - Admin Prodi
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: ID Admin Prodi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAdminProdiRequest"
+      responses:
+        "200":
+          description: Admin Prodi berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Admin Prodi berhasil diperbarui
+                  data:
+                    $ref: "#/components/schemas/AdminProdiItem"
+        "400":
+          description: Validation error atau data duplikat
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden
+        "404":
+          description: Data Admin Prodi atau program studi tidak ditemukan
+
+    delete:
+      summary: Hapus Admin Prodi
+      description: Menghapus akun Admin Prodi beserta akun User terkait.
+      tags:
+        - Admin Prodi
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: ID Admin Prodi
+      responses:
+        "200":
+          description: Admin Prodi berhasil dihapus
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Admin Prodi berhasil dihapus
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden
+        "404":
+          description: Data Admin Prodi tidak ditemukan
+
+components:
+  schemas:
+    AdminProdiStudyProgram:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 550e8400-e29b-41d4-a716-446655440000
+        name:
+          type: string
+          example: S1 Informatika
+        isActive:
+          type: boolean
+          example: true
+        facultyId:
+          type: string
+          example: 550e8400-e29b-41d4-a716-446655440001
+
+    AdminProdiItem:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 550e8400-e29b-41d4-a716-446655440010
+        userId:
+          type: string
+          example: 550e8400-e29b-41d4-a716-446655440011
+        name:
+          type: string
+          example: Budi Santoso
+        email:
+          type: string
+          example: admin.if@telkomuniversity.ac.id
+        username:
+          type: string
+          example: admin.if
+        phone:
+          type: string
+          nullable: true
+          example: "081234567890"
+        studyProgramId:
+          type: string
+          example: 550e8400-e29b-41d4-a716-446655440000
+        studyProgram:
+          $ref: "#/components/schemas/AdminProdiStudyProgram"
+        createdAt:
+          type: string
+          format: date-time
+          example: "2026-12-05T07:45:00.000Z"
+        updatedAt:
+          type: string
+          format: date-time
+          example: "2026-12-05T07:45:00.000Z"
+
+    CreateAdminProdiRequest:
+      type: object
+      required:
+        - email
+        - name
+      properties:
+        email:
+          type: string
+          format: email
+          example: admin.if@telkomuniversity.ac.id
+        name:
+          type: string
+          example: Budi Santoso
+        phone:
+          type: string
+          nullable: true
+          example: "081234567890"
+        studyProgramId:
+          type: string
+          description: Wajib diisi jika dibuat oleh Admin; otomatis diisi jika dibuat oleh Kaprodi
+          example: 550e8400-e29b-41d4-a716-446655440000
+
+    UpdateAdminProdiRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          example: admin.if@telkomuniversity.ac.id
+        name:
+          type: string
+          example: Budi Santoso
+        phone:
+          type: string
+          nullable: true
+          example: "081234567890"
+        studyProgramId:
+          type: string
+          description: Opsional untuk Admin; diabaikan untuk Kaprodi
+          example: 550e8400-e29b-41d4-a716-446655440000

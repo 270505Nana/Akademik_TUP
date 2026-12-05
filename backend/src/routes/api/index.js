@@ -1,6 +1,7 @@
 import express from 'express';
 import authRouter from './auth.js';
 import adminRouter from './admin.js';
+import adminProdiRouter from './adminProdi.js';
 import researchGroupRouter from './researchGroup.js';
 import dosenRouter from './dosen.js';
 import facultyRouter from './faculty.js';
@@ -34,6 +35,7 @@ const router = express.Router();
 router.use("/health", healthRouter);
 router.use("/auth", authRouter);
 router.use("/admin", adminRouter);
+router.use("/admin-prodi", adminProdiRouter);
 router.use("/research-groups", researchGroupRouter);
 router.use("/dosen", dosenRouter);
 router.use("/mahasiswa-bimbingan", mahasiswaBimbinganRouter);
