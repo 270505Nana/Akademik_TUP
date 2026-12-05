@@ -11,6 +11,7 @@ import {
   adminEditYudisiumSchema,
   submitYudisiumSchema,
   approveYudisiumSchema,
+  finalizeYudisiumSchema,
   rejectYudisiumSchema,
 } from "../../schemas/yudisiumSchema.js";
 import {
@@ -25,6 +26,7 @@ import {
   getYudisiumRegistrationFiles,
   downloadYudisiumRegistrationFile,
   approveYudisiumRegistration,
+  finalizeYudisiumRegistration,
   rejectYudisiumRegistration,
   exportYudisium,
 } from "../../controllers/yudisiumRegistrationController.js";
@@ -650,7 +652,57 @@ router.get(
  * @swagger
  * /api/yudisium-registrations/{id}/approve:
  *   put:
- *     summary: Approve yudisium registration
+ *     summary: Approve yudisium registration (validasi berkas & pesan)
+ *     tags: [Yudisium Registration]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Yudisium registration ID (UUID)
+ *     requestBody:
+ *       required: false
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               message:
+ *                 type: string
+ *                 nullable: true
+ *                 description: Pesan atau catatan persetujuan untuk mahasiswa (opsional)
+ *               yudisiumRegistrationUploadIds:
+ *                 type: array
+ *                 nullable: true
+ *                 items:
+ *                   type: string
+ *                 description: Daftar ID berkas yang valid
+ *     responses:
+ *       200:
+ *         description: Yudisium registration approved successfully
+ *       400:
+ *         description: Validation error
+ *       401:
+ *         description: Unauthorized
+ *       404:
+ *         description: Registration or admin not found
+ */
+router.put(
+  "/:id/approve",
+  verifyToken,
+  authorize("ADMIN"),
+  validate(approveYudisiumSchema),
+  approveYudisiumRegistration,
+);
+
+/**
+ * @swagger
+ * /api/yudisium-registrations/{id}/finalize:
+ *   put:
+ *     summary: Finalize yudisium registration (penetapan periode, cumlaude, dan status kelulusan)
  *     tags: [Yudisium Registration]
  *     security:
  *       - bearerAuth: []
@@ -669,30 +721,29 @@ router.get(
  *             type: object
  *             required:
  *               - yudisiumPeriodId
+ *               - pengajuanCumlaudeFinal
+ *               - skemaCumlaudeFinal
+ *               - statusKelulusan
  *             properties:
  *               yudisiumPeriodId:
  *                 type: string
  *                 description: ID periode yudisium tujuan (UUID)
  *               statusKelulusan:
  *                 type: string
- *                 description: Status kelulusan yudisium (misal "LULUS", "TIDAK LULUS") (opsional)
- *               message:
- *                 type: string
- *                 description: Pesan atau catatan persetujuan untuk mahasiswa (opsional)
+ *                 description: Status kelulusan yudisium (misal "LULUS", "TIDAK LULUS")
  *               pengajuanCumlaudeFinal:
  *                 type: string
- *                 description: Status pengajuan cumlaude final yang disetujui (opsional)
+ *                 description: Status pengajuan cumlaude final yang disetujui
  *               skemaCumlaudeFinal:
  *                 type: string
- *                 description: Skema cumlaude final yang disetujui (opsional)
- *               yudisiumRegistrationUploadIds:
- *                 type: array
- *                 items:
- *                   type: string
- *                 description: Daftar ID berkas yang valid
+ *                 description: Skema cumlaude final yang disetujui
+ *               message:
+ *                 type: string
+ *                 nullable: true
+ *                 description: Pesan atau catatan finalisasi (opsional)
  *     responses:
  *       200:
- *         description: Yudisium registration approved successfully
+ *         description: Yudisium registration finalized successfully
  *       400:
  *         description: Validation error
  *       401:
@@ -701,11 +752,11 @@ router.get(
  *         description: Registration, admin or period not found
  */
 router.put(
-  "/:id/approve",
+  "/:id/finalize",
   verifyToken,
   authorize("ADMIN"),
-  validate(approveYudisiumSchema),
-  approveYudisiumRegistration,
+  validate(finalizeYudisiumSchema),
+  finalizeYudisiumRegistration,
 );
 
 /**

@@ -1,0 +1,142 @@
+tags:
+  - name: Kebutuhan Snack Sidang
+    description: Rekap kebutuhan snack dosen penilai pada jadwal sidang
+
+paths:
+  /api/kebutuhan-snack-sidang:
+    get:
+      summary: Daftar Kebutuhan Snack Sidang
+      description: Mengambil daftar sidang yang sudah terjadwal beserta daftar mahasiswa, dosen penilai (pembimbing & penguji), ruangan, dan total snack berdasarkan jumlah dosen penilai. Admin dapat melihat semua prodi, sedangkan Kaprodi dan Admin Prodi hanya melihat prodinya masing-masing.
+      tags:
+        - Kebutuhan Snack Sidang
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: search
+          schema:
+            type: string
+          description: Pencarian berdasarkan nama mahasiswa, NIM, atau nama ruangan
+        - in: query
+          name: studyProgramId
+          schema:
+            type: string
+          description: Filter berdasarkan ID program studi (hanya berlaku untuk Admin)
+        - in: query
+          name: tglSidang
+          schema:
+            type: string
+            format: date
+            example: "2026-12-10"
+          description: Filter berdasarkan tanggal sidang (format YYYY-MM-DD)
+        - in: query
+          name: sort
+          schema:
+            type: string
+            enum: [newest, oldest]
+            default: newest
+          description: Urutan data berdasarkan tglSidang (newest atau oldest)
+        - $ref: "#/components/parameters/pageQueryParam"
+        - $ref: "#/components/parameters/limitQueryParam"
+      responses:
+        "200":
+          description: Daftar kebutuhan snack sidang berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/KebutuhanSnackSidangItem"
+                  pagination:
+                    $ref: "#/components/schemas/PaginationMeta"
+        "400":
+          description: Validation error
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden
+
+components:
+  schemas:
+    KebutuhanSnackRuangan:
+      type: object
+      nullable: true
+      properties:
+        id:
+          type: string
+          example: 550e8400-e29b-41d4-a716-446655440001
+        name:
+          type: string
+          example: Ruang Sidang 1
+        gedung:
+          type: string
+          example: TULT
+
+    KebutuhanSnackMahasiswaItem:
+      type: object
+      properties:
+        sidangRegistrationId:
+          type: string
+          example: 550e8400-e29b-41d4-a716-446655440002
+        name:
+          type: string
+          example: Budi Santoso
+        nim:
+          type: string
+          example: "1301210001"
+        studyProgram:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              example: 550e8400-e29b-41d4-a716-446655440003
+            name:
+              type: string
+              example: S1 Informatika
+
+    KebutuhanSnackDosenItem:
+      type: object
+      nullable: true
+      properties:
+        id:
+          type: string
+          example: 550e8400-e29b-41d4-a716-446655440004
+        name:
+          type: string
+          example: Dr. Ahmad Fauzi
+        kodeDosen:
+          type: string
+          example: AFZ
+
+    KebutuhanSnackSidangItem:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 550e8400-e29b-41d4-a716-446655440002
+        tglSidang:
+          type: string
+          format: date-time
+          example: "2026-12-10T09:00:00.000Z"
+        ruanganSidang:
+          $ref: "#/components/schemas/KebutuhanSnackRuangan"
+        mahasiswa:
+          type: array
+          items:
+            $ref: "#/components/schemas/KebutuhanSnackMahasiswaItem"
+        dosenPembimbing1:
+          $ref: "#/components/schemas/KebutuhanSnackDosenItem"
+        dosenPembimbing2:
+          $ref: "#/components/schemas/KebutuhanSnackDosenItem"
+        dosenPenguji1:
+          $ref: "#/components/schemas/KebutuhanSnackDosenItem"
+        dosenPenguji2:
+          $ref: "#/components/schemas/KebutuhanSnackDosenItem"
+        totalSnack:
+          type: integer
+          example: 4
+          description: Total snack berdasarkan jumlah dosen penilai unik (pembimbing 1, pembimbing 2, penguji 1, penguji 2)
