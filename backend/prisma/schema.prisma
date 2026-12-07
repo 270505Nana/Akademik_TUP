@@ -15,21 +15,23 @@ enum Role {
   MAHASISWA
   DOSEN
   ADMIN
+  ADMIN_PRODI
 }
 
 model User {
-  id        String     @id @default(uuid())
-  createdAt DateTime   @default(now()) @map("created_at")
-  updatedAt DateTime   @updatedAt @map("updated_at")
-  deletedAt DateTime?  @map("deleted_at")
-  username  String     @unique
-  email     String     @unique
-  password  String
-  phone     String?    @unique
-  role      Role?
-  admin     Admin?
-  dosen     Dosen?
-  mahasiswa Mahasiswa?
+  id         String      @id @default(uuid())
+  createdAt  DateTime    @default(now()) @map("created_at")
+  updatedAt  DateTime    @updatedAt @map("updated_at")
+  deletedAt  DateTime?   @map("deleted_at")
+  username   String      @unique
+  email      String      @unique
+  password   String
+  phone      String?     @unique
+  role       Role?
+  admin      Admin?
+  dosen      Dosen?
+  mahasiswa  Mahasiswa?
+  adminProdi AdminProdi?
 
   @@index([role])
   @@index([deletedAt])
@@ -51,6 +53,23 @@ model Admin {
 
   @@index([deletedAt])
   @@map("admin")
+}
+
+// Master Data Admin Prodi
+model AdminProdi {
+  id             String       @id @default(uuid())
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+  deletedAt      DateTime?    @map("deleted_at")
+  name           String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId         String       @unique @map("user_id")
+  studyProgram   StudyProgram @relation(fields: [studyProgramId], references: [id], onDelete: Cascade)
+  studyProgramId String       @unique @map("studyProgram_id")
+
+  @@index([studyProgramId])
+  @@index([deletedAt])
+  @@map("admin_prodi")
 }
 
 // Master Data Dosen
@@ -146,6 +165,7 @@ model StudyProgram {
   skemaPerhitunganNilaiBeritaAcaraTugasAkhirProdi SkemaPerhitunganNilaiBeritaAcaraTugasAkhirProdi[]
   researchGroupStudyPrograms                      ResearchGroupStudyProgram[]
   approvalChangeRequests                          ApprovalChangeRequest[]
+  adminProdi                                      AdminProdi?
 
   @@index([facultyId])
   @@index([deletedAt])

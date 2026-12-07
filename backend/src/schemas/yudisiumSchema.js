@@ -188,20 +188,35 @@ export const submitYudisiumSchema = z
  * Schema untuk Approve Yudisium Registration (PUT /api/yudisium-registrations/:id/approve)
  */
 export const approveYudisiumSchema = z.object({
-  adminId: z.string().trim().optional().nullable(),
-  yudisiumPeriodId: z
-    .string({ required_error: "ID periode yudisium wajib diisi" })
-    .trim()
-    .min(1, "ID periode yudisium wajib diisi")
-    .uuid("ID periode yudisium tidak valid"),
-  pengajuanCumlaudeFinal: z.string().trim().optional().nullable(),
-  skemaCumlaudeFinal: z.string().trim().optional().nullable(),
-  statusKelulusan: z.string().trim().optional().nullable(),
   message: z.string().trim().optional().nullable(),
   yudisiumRegistrationUploadIds: z
     .array(z.string().uuid("ID berkas tidak valid"))
     .optional()
     .nullable(),
+});
+
+/**
+ * Schema untuk Finalize Yudisium Registration (PUT /api/yudisium-registrations/:id/finalize)
+ */
+export const finalizeYudisiumSchema = z.object({
+  yudisiumPeriodId: z
+    .string({ error: "ID periode yudisium wajib diisi" })
+    .trim()
+    .min(1, "ID periode yudisium wajib diisi")
+    .uuid("ID periode yudisium tidak valid"),
+  pengajuanCumlaudeFinal: z
+    .string({ error: "Pengajuan cumlaude final wajib diisi" })
+    .trim()
+    .min(1, "Pengajuan cumlaude final wajib diisi"),
+  skemaCumlaudeFinal: z
+    .string({ error: "Skema cumlaude final wajib diisi" })
+    .trim()
+    .min(1, "Skema cumlaude final wajib diisi"),
+  statusKelulusan: z
+    .string({ error: "Status kelulusan wajib diisi" })
+    .trim()
+    .min(1, "Status kelulusan wajib diisi"),
+  message: z.string().trim().optional().nullable(),
 });
 
 /**
