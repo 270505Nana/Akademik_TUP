@@ -376,29 +376,51 @@ export const savePenilaianTugasAkhir = async ({
     throw error;
   }
 
-  // Validasi waktu sidang: penilaian hanya boleh dilakukan saat atau setelah sidang dimulai
-  if (!sidangRegistration.tglSidang) {
-    const error = new Error(
-      "Penilaian belum dapat dilakukan karena sidang belum memiliki jadwal",
-    );
-    error.statusCode = 400;
-    throw error;
-  }
+  const effectiveSkema = (
+    sidangRegistration.skemaSidangFinal ||
+    sidangRegistration.skemaSidang ||
+    ""
+  )
+    .trim()
+    .toLowerCase();
+  const isNonSidang = effectiveSkema === "non sidang";
 
-  const tglSidang = new Date(sidangRegistration.tglSidang);
-  if (isNaN(tglSidang.getTime())) {
-    const error = new Error("Jadwal tanggal sidang tidak valid");
-    error.statusCode = 400;
-    throw error;
-  }
+  if (isNonSidang) {
+    if (
+      sidangRegistration.isDraft ||
+      sidangRegistration.status !== "Pendaftaran Diterima"
+    ) {
+      const error = new Error(
+        "Penilaian Non Sidang hanya dapat dilakukan setelah pendaftaran diterima",
+      );
+      error.statusCode = 400;
+      throw error;
+    }
+  } else {
+    // Validasi waktu sidang: penilaian hanya boleh dilakukan saat atau setelah sidang dimulai
+    if (!sidangRegistration.tglSidang) {
+      const error = new Error(
+        "Penilaian belum dapat dilakukan karena sidang belum memiliki jadwal",
+      );
+      error.statusCode = 400;
+      throw error;
+    }
 
-  const now = new Date();
-  if (now < tglSidang) {
-    const error = new Error(
-      "Penilaian belum dapat dilakukan karena sidang belum dimulai",
-    );
-    error.statusCode = 400;
-    throw error;
+    const tglSidang = new Date(sidangRegistration.tglSidang);
+    if (isNaN(tglSidang.getTime())) {
+      const error = new Error("Jadwal tanggal sidang tidak valid");
+      error.statusCode = 400;
+      throw error;
+    }
+
+    const now = new Date();
+    if (now < tglSidang) {
+      const error = new Error(
+        "Penilaian belum dapat dilakukan karena sidang belum dimulai",
+      );
+      error.statusCode = 400;
+      throw error;
+    }
   }
 
   // Tentukan peran penilai dan bobot penilai
