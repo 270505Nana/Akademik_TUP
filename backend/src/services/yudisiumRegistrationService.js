@@ -1309,10 +1309,22 @@ const findYudisiumAndAdmin = async (id, adminId) => {
  * Menyetujui berkas pendaftaran yudisium (Admin Response)
  */
 export const approveYudisiumRegistration = async (
-  { id, adminId, yudisiumRegistrationUploadIds, message },
+  { id, adminId, yudisiumPeriodId, yudisiumRegistrationUploadIds, message },
   req,
 ) => {
   const { admin } = await findYudisiumAndAdmin(id, adminId);
+
+  if (yudisiumPeriodId) {
+    const period = await prisma.yudisiumPeriod.findUnique({
+      where: { id: yudisiumPeriodId },
+    });
+
+    if (!period) {
+      const error = new Error("Periode yudisium tidak ditemukan");
+      error.statusCode = 404;
+      throw error;
+    }
+  }
 
   const existingUploads = await prisma.yudisiumRegistrationUpload.findMany({
     where: { yudisiumRegistrationId: id },
@@ -1352,6 +1364,7 @@ export const approveYudisiumRegistration = async (
     where: { id },
     data: {
       adminId: admin.id,
+      ...(yudisiumPeriodId !== undefined ? { yudisiumPeriodId } : {}),
       status: "Menunggu Sidang Yudisium",
       message:
         typeof message === "string" && message.trim() !== ""
@@ -1392,14 +1405,16 @@ export const finalizeYudisiumRegistration = async (
     throw error;
   }
 
-  const period = await prisma.yudisiumPeriod.findUnique({
-    where: { id: yudisiumPeriodId },
-  });
+  if (yudisiumPeriodId) {
+    const period = await prisma.yudisiumPeriod.findUnique({
+      where: { id: yudisiumPeriodId },
+    });
 
-  if (!period) {
-    const error = new Error("Periode yudisium tidak ditemukan");
-    error.statusCode = 404;
-    throw error;
+    if (!period) {
+      const error = new Error("Periode yudisium tidak ditemukan");
+      error.statusCode = 404;
+      throw error;
+    }
   }
 
   const finalPengajuanCumlaude = pengajuanCumlaudeFinal.trim();
