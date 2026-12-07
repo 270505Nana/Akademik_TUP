@@ -188,6 +188,10 @@ export const submitYudisiumSchema = z
  * Schema untuk Approve Yudisium Registration (PUT /api/yudisium-registrations/:id/approve)
  */
 export const approveYudisiumSchema = z.object({
+  yudisiumPeriodId: z.preprocess(
+    (val) => (val === "" ? null : val),
+    z.string().trim().uuid("ID periode yudisium tidak valid").optional().nullable(),
+  ),
   message: z.string().trim().optional().nullable(),
   yudisiumRegistrationUploadIds: z
     .array(z.string().uuid("ID berkas tidak valid"))
