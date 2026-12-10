@@ -22,7 +22,7 @@ paths:
           schema:
             type: string
             format: uuid
-          description: ID Periode Sidang. Jika dikosongkan, otomatis memfilter data pada periode sidang yang saat ini aktif.
+          description: ID Periode Sidang. Jika dikosongkan, otomatis menampilkan data pada periode pelaksanaan aktif/mendatang serta pendaftaran yang belum selesai dijadwalkan.
         - in: query
           name: search
           schema:
@@ -786,6 +786,11 @@ components:
           type: string
           format: uuid
           description: ID ruangan sidang (UUID)
+        sidangPeriodId:
+          type: string
+          format: uuid
+          nullable: true
+          description: ID periode pelaksanaan tujuan (UUID, opsional/nullable). Jika tidak dikirim atau null, sistem memakai periode pelaksanaan aktif. Tanggal sidang harus berada dalam rentang periode tersebut dan periode pada pendaftaran akan diperbarui mengikuti periode ini.
 
     BatchSetJadwalItem:
       type: object
@@ -806,6 +811,11 @@ components:
           type: string
           format: uuid
           description: ID ruangan sidang (UUID)
+        sidangPeriodId:
+          type: string
+          format: uuid
+          nullable: true
+          description: ID periode pelaksanaan tujuan (UUID, opsional/nullable). Jika tidak dikirim atau null, sistem memakai periode pelaksanaan aktif. Tanggal sidang harus berada dalam rentang periode tersebut dan periode pada pendaftaran akan diperbarui mengikuti periode ini.
 
     SetPengujiJadwalInput:
       type: object
@@ -831,6 +841,11 @@ components:
           type: string
           format: uuid
           description: ID ruangan sidang (UUID)
+        sidangPeriodId:
+          type: string
+          format: uuid
+          nullable: true
+          description: ID periode pelaksanaan tujuan (UUID, opsional/nullable). Jika tidak dikirim atau null, sistem memakai periode pelaksanaan aktif. Tanggal sidang harus berada dalam rentang periode tersebut dan periode pada pendaftaran akan diperbarui mengikuti periode ini.
 
     PenjadwalanSidangItem:
       type: object

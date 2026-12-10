@@ -792,7 +792,18 @@ describe("Penjadwalan Sidang - Skema Capstone & Validasi Konflik", () => {
         }),
       );
       const findArgs = findManySpy.mock.calls[0][0];
-      expect(findArgs.where.sidangPeriodId).toBe("period-pelaksanaan-aktif");
+      expect(findArgs.where.AND).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            OR: expect.arrayContaining([
+              { sidangPeriodId: "period-pelaksanaan-aktif" },
+              expect.objectContaining({
+                sidangPeriodId: { not: null },
+              }),
+            ]),
+          }),
+        ]),
+      );
     });
 
     it("harus fallback ke periode pelaksanaan mendatang jika tidak ada periode aktif", async () => {
@@ -826,11 +837,25 @@ describe("Penjadwalan Sidang - Skema Capstone & Validasi Konflik", () => {
         }),
       );
       const findArgs = findManySpy.mock.calls[0][0];
-      expect(findArgs.where.sidangPeriodId).toBe("period-pelaksanaan-upcoming");
+      expect(findArgs.where.AND).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            OR: expect.arrayContaining([
+              { sidangPeriodId: "period-pelaksanaan-upcoming" },
+              expect.objectContaining({
+                sidangPeriodId: { not: null },
+              }),
+            ]),
+          }),
+        ]),
+      );
     });
 
-    it("harus mengembalikan data kosong jika seluruh periode pelaksanaan sudah lewat dan tidak ada periode aktif/mendatang", async () => {
+    it("tetap mengambil pendaftaran yang belum dijadwalkan meskipun tidak ada periode pelaksanaan aktif/mendatang", async () => {
       vi.spyOn(prisma.sidangPeriod, "findFirst").mockResolvedValue(null);
+      const findManySpy = vi
+        .spyOn(prisma.sidangRegistration, "findMany")
+        .mockResolvedValue([]);
 
       const result = await getPenjadwalanSidangList({
         user: { role: "ADMIN" },
@@ -838,6 +863,20 @@ describe("Penjadwalan Sidang - Skema Capstone & Validasi Konflik", () => {
         take: 10,
       });
 
+      const findArgs = findManySpy.mock.calls[0][0];
+      expect(findArgs.where.AND).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            sidangPeriodId: { not: null },
+            OR: expect.arrayContaining([
+              { tglSidang: null },
+              { ruanganSidangId: null },
+              { dosenPenguji1Id: null },
+              { dosenPenguji2Id: null },
+            ]),
+          }),
+        ]),
+      );
       expect(result).toEqual({ total: 0, registrations: [] });
     });
 
@@ -864,17 +903,26 @@ describe("Penjadwalan Sidang - Skema Capstone & Validasi Konflik", () => {
       };
 
       vi.spyOn(prisma.sidangRegistration, "findUnique").mockResolvedValue(cap1);
+      vi.spyOn(prisma.sidangPeriod, "findFirst").mockResolvedValue({
+        id: "period-active",
+        name: "Periode Aktif",
+        category: "pelaksanaan",
+        isOpen: true,
+        startDate: new Date("2026-11-01T00:00:00.000Z"),
+        endDate: new Date("2026-11-30T23:59:59.000Z"),
+        deletedAt: null,
+      });
       vi.spyOn(prisma.sidangRegistration, "findMany")
         .mockResolvedValueOnce([cap1, cap2]) // findCapstoneGroupMembers
         .mockResolvedValueOnce([]); // checkJadwalConflict
       vi.spyOn(prisma.ruangan, "findUnique").mockResolvedValue({ id: "room-1", deletedAt: null });
 
-      const updatedIds = [];
+      const updatedPayloads = [];
       vi.spyOn(prisma, "$transaction").mockImplementation(async (cb) => {
         const tx = {
           sidangRegistration: {
             update: async ({ where, data }) => {
-              updatedIds.push(where.id);
+              updatedPayloads.push({ id: where.id, data });
               return { id: where.id, ...data, mahasiswa: { name: where.id } };
             },
           },
@@ -889,8 +937,399 @@ describe("Penjadwalan Sidang - Skema Capstone & Validasi Konflik", () => {
         ruanganSidangId: "room-1",
       });
 
-      expect(updatedIds).toEqual(["cap-1", "cap-2"]);
+      expect(updatedPayloads.map((u) => u.id)).toEqual(["cap-1", "cap-2"]);
+      expect(updatedPayloads.every((u) => u.data.sidangPeriodId === "period-active")).toBe(true);
       expect(result.capstoneMembers).toHaveLength(2);
+    });
+  });
+
+  // ===============================================================
+  // SEKSI 6: Validasi & Update Periode Sidang saat Penjadwalan
+  // ===============================================================
+  describe("Penjadwalan Lintas Periode & Validasi Rentang Tanggal Periode", () => {
+    beforeEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("setJadwalSidang tanpa sidangPeriodId (null) memakai periode pelaksanaan aktif & memindahkan sidangPeriodId pendaftaran periode lewat", async () => {
+      const reg = {
+        id: "reg-1",
+        sidangPeriodId: "period-old",
+        skemaSidangFinal: "Reguler",
+        dosenPembimbing1Id: "d1",
+        dosenPembimbing2Id: null,
+        dosenPenguji1Id: "p1",
+        dosenPenguji2Id: "p2",
+        deletedAt: null,
+      };
+      const activePeriod = {
+        id: "period-active",
+        name: "Periode Pelaksanaan 3",
+        category: "pelaksanaan",
+        isOpen: true,
+        startDate: new Date("2026-12-01T00:00:00.000Z"),
+        endDate: new Date("2026-12-20T00:00:00.000Z"),
+        deletedAt: null,
+      };
+
+      vi.spyOn(prisma.sidangRegistration, "findUnique").mockResolvedValue(reg);
+      vi.spyOn(prisma.ruangan, "findUnique").mockResolvedValue({ id: "room-1", deletedAt: null });
+      vi.spyOn(prisma.sidangPeriod, "findFirst").mockResolvedValue(activePeriod);
+      vi.spyOn(prisma.sidangRegistration, "findMany").mockResolvedValue([]);
+      const updateSpy = vi
+        .spyOn(prisma.sidangRegistration, "update")
+        .mockImplementation(async ({ data }) => ({ id: "reg-1", ...data }));
+
+      const { setJadwalSidang } = await import("../src/services/penjadwalanSidangService.js");
+      const result = await setJadwalSidang({
+        id: "reg-1",
+        tglSidang: "2026-12-20T14:00:00.000Z",
+        ruanganSidangId: "room-1",
+        sidangPeriodId: null,
+      });
+
+      expect(updateSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "reg-1" },
+          data: expect.objectContaining({
+            sidangPeriodId: "period-active",
+            status: "Siap Sidang",
+          }),
+        }),
+      );
+      expect(result.sidangPeriodId).toBe("period-active");
+    });
+
+    it("setJadwalSidang dengan sidangPeriodId eksplisit memindahkan sidangPeriodId ke periode tujuan", async () => {
+      const reg = {
+        id: "reg-2",
+        sidangPeriodId: "period-old",
+        skemaSidangFinal: "Reguler",
+        dosenPembimbing1Id: "d1",
+        dosenPembimbing2Id: null,
+        dosenPenguji1Id: "p1",
+        dosenPenguji2Id: "p2",
+        deletedAt: null,
+      };
+      const targetPeriod = {
+        id: "11111111-1111-4111-8111-111111111111",
+        name: "Periode Pelaksanaan 4",
+        category: "pelaksanaan",
+        isOpen: false,
+        startDate: new Date("2027-01-05T00:00:00.000Z"),
+        endDate: new Date("2027-01-20T23:59:59.000Z"),
+        deletedAt: null,
+      };
+
+      vi.spyOn(prisma.sidangRegistration, "findUnique").mockResolvedValue(reg);
+      vi.spyOn(prisma.ruangan, "findUnique").mockResolvedValue({ id: "room-1", deletedAt: null });
+      vi.spyOn(prisma.sidangPeriod, "findFirst").mockResolvedValue(targetPeriod);
+      vi.spyOn(prisma.sidangRegistration, "findMany").mockResolvedValue([]);
+      vi.spyOn(prisma.sidangRegistration, "update").mockImplementation(async ({ data }) => ({
+        id: "reg-2",
+        ...data,
+      }));
+
+      const { setJadwalSidang } = await import("../src/services/penjadwalanSidangService.js");
+      const result = await setJadwalSidang({
+        id: "reg-2",
+        tglSidang: "2027-01-10T09:00:00.000Z",
+        ruanganSidangId: "room-1",
+        sidangPeriodId: targetPeriod.id,
+      });
+
+      expect(result.sidangPeriodId).toBe(targetPeriod.id);
+    });
+
+    it("setJadwalSidang menolak (400) jika tglSidang di luar rentang periode pelaksanaan", async () => {
+      vi.spyOn(prisma.sidangRegistration, "findUnique").mockResolvedValue({
+        id: "reg-3",
+        sidangPeriodId: "period-old",
+        deletedAt: null,
+      });
+      vi.spyOn(prisma.ruangan, "findUnique").mockResolvedValue({ id: "room-1", deletedAt: null });
+      vi.spyOn(prisma.sidangPeriod, "findFirst").mockResolvedValue({
+        id: "period-active",
+        name: "Periode Pelaksanaan 3",
+        category: "pelaksanaan",
+        isOpen: true,
+        startDate: new Date("2026-12-01T00:00:00.000Z"),
+        endDate: new Date("2026-12-15T23:59:59.000Z"),
+        deletedAt: null,
+      });
+
+      const { setJadwalSidang } = await import("../src/services/penjadwalanSidangService.js");
+      await expect(
+        setJadwalSidang({
+          id: "reg-3",
+          tglSidang: "2026-12-25T09:00:00.000Z",
+          ruanganSidangId: "room-1",
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        message: expect.stringContaining("di luar rentang periode pelaksanaan"),
+      });
+    });
+
+    it("setJadwalSidang menolak (400) jika sidangPeriodId tidak dikirim dan tidak ada periode pelaksanaan aktif", async () => {
+      vi.spyOn(prisma.sidangRegistration, "findUnique").mockResolvedValue({
+        id: "reg-4",
+        sidangPeriodId: "period-old",
+        deletedAt: null,
+      });
+      vi.spyOn(prisma.ruangan, "findUnique").mockResolvedValue({ id: "room-1", deletedAt: null });
+      vi.spyOn(prisma.sidangPeriod, "findFirst").mockResolvedValue(null);
+
+      const { setJadwalSidang } = await import("../src/services/penjadwalanSidangService.js");
+      await expect(
+        setJadwalSidang({
+          id: "reg-4",
+          tglSidang: "2026-12-10T09:00:00.000Z",
+          ruanganSidangId: "room-1",
+          sidangPeriodId: null,
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        message: "Tidak ada periode pelaksanaan sidang yang aktif",
+      });
+    });
+
+    it("setPengujiJadwalSidang memperbarui sidangPeriodId ke periode aktif & menolak tglSidang di luar rentang", async () => {
+      const reg = {
+        id: "reg-5",
+        sidangPeriodId: "period-old",
+        skemaSidangFinal: "Reguler",
+        dosenPembimbing1Id: "d1",
+        dosenPembimbing2Id: null,
+        deletedAt: null,
+      };
+      const activePeriod = {
+        id: "period-active",
+        name: "Periode Pelaksanaan 3",
+        category: "pelaksanaan",
+        isOpen: true,
+        startDate: new Date("2026-12-01T00:00:00.000Z"),
+        endDate: new Date("2026-12-20T23:59:59.000Z"),
+        deletedAt: null,
+      };
+
+      vi.spyOn(prisma.sidangRegistration, "findUnique").mockResolvedValue(reg);
+      vi.spyOn(prisma.ruangan, "findUnique").mockResolvedValue({ id: "room-1", deletedAt: null });
+      vi.spyOn(prisma.dosen, "findUnique")
+        .mockResolvedValueOnce({ id: "p1", deletedAt: null })
+        .mockResolvedValueOnce({ id: "p2", deletedAt: null });
+      vi.spyOn(prisma.sidangPeriod, "findFirst").mockResolvedValue(activePeriod);
+      vi.spyOn(prisma.sidangRegistration, "findMany").mockResolvedValue([]);
+      vi.spyOn(prisma.sidangRegistration, "update").mockImplementation(async ({ data }) => ({
+        id: "reg-5",
+        ...data,
+      }));
+
+      const result = await setPengujiJadwalSidang({
+        id: "reg-5",
+        dosenPenguji1Id: "p1",
+        dosenPenguji2Id: "p2",
+        tglSidang: "2026-12-10T09:00:00.000Z",
+        ruanganSidangId: "room-1",
+      });
+
+      expect(result.sidangPeriodId).toBe("period-active");
+
+      vi.spyOn(prisma.dosen, "findUnique")
+        .mockResolvedValueOnce({ id: "p1", deletedAt: null })
+        .mockResolvedValueOnce({ id: "p2", deletedAt: null });
+
+      await expect(
+        setPengujiJadwalSidang({
+          id: "reg-5",
+          dosenPenguji1Id: "p1",
+          dosenPenguji2Id: "p2",
+          tglSidang: "2026-12-28T09:00:00.000Z",
+          ruanganSidangId: "room-1",
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        message: expect.stringContaining("di luar rentang periode pelaksanaan"),
+      });
+    });
+
+    it("batchSetJadwalSidang memperbarui sidangPeriodId per item & menolak jika tglSidang di luar rentang", async () => {
+      const reg1 = {
+        id: "reg-b1",
+        sidangPeriodId: "period-old",
+        skemaSidangFinal: "Reguler",
+        dosenPembimbing1Id: "d1",
+        dosenPembimbing2Id: null,
+        dosenPenguji1Id: "p1",
+        dosenPenguji2Id: "p2",
+        mahasiswa: { name: "Mhs 1" },
+        deletedAt: null,
+      };
+      const activePeriod = {
+        id: "period-active",
+        name: "Periode Pelaksanaan 3",
+        category: "pelaksanaan",
+        isOpen: true,
+        startDate: new Date("2026-12-01T00:00:00.000Z"),
+        endDate: new Date("2026-12-20T23:59:59.000Z"),
+        deletedAt: null,
+      };
+
+      vi.spyOn(prisma.sidangRegistration, "findMany")
+        .mockResolvedValueOnce([reg1]) // batch fetch
+        .mockResolvedValueOnce([]); // checkJadwalConflict
+      vi.spyOn(prisma.ruangan, "findMany").mockResolvedValue([{ id: "room-1", deletedAt: null }]);
+      vi.spyOn(prisma.sidangPeriod, "findFirst").mockResolvedValue(activePeriod);
+
+      const batchUpdates = [];
+      vi.spyOn(prisma, "$transaction").mockImplementation(async (cb) => {
+        const tx = {
+          sidangRegistration: {
+            update: async ({ where, data }) => {
+              batchUpdates.push({ id: where.id, data });
+              return { id: where.id, ...data };
+            },
+          },
+        };
+        return cb(tx);
+      });
+
+      const { batchSetJadwalSidang } = await import("../src/services/penjadwalanSidangService.js");
+      const results = await batchSetJadwalSidang([
+        {
+          id: "reg-b1",
+          tglSidang: "2026-12-12T09:00:00.000Z",
+          ruanganSidangId: "room-1",
+          sidangPeriodId: null,
+        },
+      ]);
+
+      expect(batchUpdates[0].data.sidangPeriodId).toBe("period-active");
+      expect(results[0].sidangPeriodId).toBe("period-active");
+
+      vi.spyOn(prisma.sidangRegistration, "findMany").mockResolvedValueOnce([reg1]);
+      await expect(
+        batchSetJadwalSidang([
+          {
+            id: "reg-b1",
+            tglSidang: "2027-01-01T09:00:00.000Z",
+            ruanganSidangId: "room-1",
+          },
+        ]),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        message: expect.stringContaining("di luar rentang periode pelaksanaan"),
+      });
+    });
+  });
+
+  // ===============================================================
+  // SEKSI 7: Visibilitas Section Penjadwalan untuk Mahasiswa
+  // ===============================================================
+  describe("Visibilitas Section Penjadwalan pada SidangRegistration", () => {
+    beforeEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("mapSidangRegistrationToFrontend menyembunyikan section penjadwalan untuk MAHASISWA jika belum publish atau status Pendaftaran Diterima", async () => {
+      const { mapSidangRegistrationToFrontend } = await import("../src/mappers/sidangMapper.js");
+
+      const baseItem = {
+        id: "reg-vis-1",
+        status: "Siap Sidang",
+        tglSidang: "2026-12-10T09:00:00.000Z",
+        ruanganSidangId: "room-1",
+        ruanganSidang: {
+          id: "room-1",
+          name: "Ruang 101",
+          gedung: "Gedung Utama",
+        },
+        dosenPenguji1Id: "p1",
+        dosenPenguji2Id: "p2",
+        dosenPenguji1: { id: "p1", name: "Penguji 1" },
+        dosenPenguji2: { id: "p2", name: "Penguji 2" },
+        isInfoPenjadwalanReaded: true,
+        sidangPeriod: { id: "per-1", isPublished: false },
+      };
+
+      const mhsUnpublished = mapSidangRegistrationToFrontend(baseItem, {
+        user: { role: "MAHASISWA" },
+      });
+      expect(mhsUnpublished.tglSidang).toBeNull();
+      expect(mhsUnpublished.ruanganSidangId).toBeNull();
+      expect(mhsUnpublished.ruanganSidang).toBeNull();
+      expect(mhsUnpublished.dosenPenguji1).toBeNull();
+      expect(mhsUnpublished.dosenPenguji2Id).toBeNull();
+      expect(mhsUnpublished.isPublished).toBe(false);
+      expect(mhsUnpublished.isInfoPenjadwalanReaded).toBe(false);
+
+      const mhsNotReady = mapSidangRegistrationToFrontend(
+        {
+          ...baseItem,
+          status: "Pendaftaran Diterima",
+          sidangPeriod: { id: "per-1", isPublished: true },
+        },
+        { user: { role: "MAHASISWA" } },
+      );
+      expect(mhsNotReady.tglSidang).toBeNull();
+      expect(mhsNotReady.dosenPenguji1).toBeNull();
+      expect(mhsNotReady.isPublished).toBe(false);
+
+      const mhsVisible = mapSidangRegistrationToFrontend(
+        {
+          ...baseItem,
+          status: "Siap Sidang",
+          sidangPeriod: { id: "per-1", isPublished: true },
+        },
+        { user: { role: "MAHASISWA" } },
+      );
+      expect(mhsVisible.tglSidang).toBe("2026-12-10T09:00:00.000Z");
+      expect(mhsVisible.ruanganSidangId).toBe("room-1");
+      expect(mhsVisible.ruanganSidang).toEqual({
+        id: "room-1",
+        name: "Ruang 101",
+        gedung: "Gedung Utama",
+      });
+      expect(mhsVisible.dosenPenguji1Id).toBe("p1");
+      expect(mhsVisible.isPublished).toBe(true);
+      expect(mhsVisible.isInfoPenjadwalanReaded).toBe(true);
+
+      const mhsAfterSiapSidang = mapSidangRegistrationToFrontend(
+        {
+          ...baseItem,
+          status: "Selesai Sidang",
+          sidangPeriod: { id: "per-1", isPublished: true },
+        },
+        { user: { role: "MAHASISWA" } },
+      );
+      expect(mhsAfterSiapSidang.tglSidang).toBe("2026-12-10T09:00:00.000Z");
+      expect(mhsAfterSiapSidang.isPublished).toBe(true);
+
+      const adminView = mapSidangRegistrationToFrontend(baseItem, {
+        user: { role: "ADMIN" },
+      });
+      expect(adminView.tglSidang).toBe("2026-12-10T09:00:00.000Z");
+      expect(adminView.dosenPenguji1Id).toBe("p1");
+    });
+
+    it("toggleReadInfoPenjadwalan menolak (404) jika status masih Pendaftaran Diterima meskipun periode isPublished", async () => {
+      vi.spyOn(prisma.sidangRegistration, "findUnique").mockResolvedValue({
+        id: "reg-read-1",
+        status: "Pendaftaran Diterima",
+        deletedAt: null,
+        mahasiswa: { userId: "u1" },
+        sidangPeriod: { id: "per-1", isPublished: true },
+      });
+
+      const { toggleReadInfoPenjadwalan } = await import("../src/services/penjadwalanSidangService.js");
+      await expect(
+        toggleReadInfoPenjadwalan({
+          id: "reg-read-1",
+          user: { id: "u1", role: "MAHASISWA" },
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 404,
+      });
     });
   });
 });
