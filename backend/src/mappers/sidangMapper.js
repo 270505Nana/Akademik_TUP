@@ -50,8 +50,15 @@ export const mapSidangRegistrationToFrontend = (item, req) => {
     tglSidang: canViewSchedule ? item.tglSidang : null,
     waktuMulai: canViewSchedule ? item.waktuMulai : null,
     waktuSelesai: canViewSchedule ? item.waktuSelesai : null,
-    ruangan: canViewSchedule ? item.ruangan : null,
-    ruanganId: canViewSchedule ? item.ruanganId : null,
+    ruanganSidangId: canViewSchedule ? (item.ruanganSidangId ?? null) : null,
+    ruanganSidang:
+      canViewSchedule && item.ruanganSidang
+        ? {
+            id: item.ruanganSidang.id,
+            name: item.ruanganSidang.name ?? null,
+            gedung: item.ruanganSidang.gedung ?? null,
+          }
+        : null,
     linkSidang: canViewSchedule ? item.linkSidang : null,
     beritaAcaraUrl: item.beritaAcaraUrl,
     createdAt: item.createdAt,

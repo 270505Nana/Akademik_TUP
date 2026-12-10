@@ -1238,8 +1238,12 @@ describe("Penjadwalan Sidang - Skema Capstone & Validasi Konflik", () => {
         id: "reg-vis-1",
         status: "Siap Sidang",
         tglSidang: "2026-12-10T09:00:00.000Z",
-        ruanganId: "room-1",
-        ruangan: "Ruang 101",
+        ruanganSidangId: "room-1",
+        ruanganSidang: {
+          id: "room-1",
+          name: "Ruang 101",
+          gedung: "Gedung Utama",
+        },
         dosenPenguji1Id: "p1",
         dosenPenguji2Id: "p2",
         dosenPenguji1: { id: "p1", name: "Penguji 1" },
@@ -1252,7 +1256,8 @@ describe("Penjadwalan Sidang - Skema Capstone & Validasi Konflik", () => {
         user: { role: "MAHASISWA" },
       });
       expect(mhsUnpublished.tglSidang).toBeNull();
-      expect(mhsUnpublished.ruangan).toBeNull();
+      expect(mhsUnpublished.ruanganSidangId).toBeNull();
+      expect(mhsUnpublished.ruanganSidang).toBeNull();
       expect(mhsUnpublished.dosenPenguji1).toBeNull();
       expect(mhsUnpublished.dosenPenguji2Id).toBeNull();
       expect(mhsUnpublished.isPublished).toBe(false);
@@ -1279,7 +1284,12 @@ describe("Penjadwalan Sidang - Skema Capstone & Validasi Konflik", () => {
         { user: { role: "MAHASISWA" } },
       );
       expect(mhsVisible.tglSidang).toBe("2026-12-10T09:00:00.000Z");
-      expect(mhsVisible.ruangan).toBe("Ruang 101");
+      expect(mhsVisible.ruanganSidangId).toBe("room-1");
+      expect(mhsVisible.ruanganSidang).toEqual({
+        id: "room-1",
+        name: "Ruang 101",
+        gedung: "Gedung Utama",
+      });
       expect(mhsVisible.dosenPenguji1Id).toBe("p1");
       expect(mhsVisible.isPublished).toBe(true);
       expect(mhsVisible.isInfoPenjadwalanReaded).toBe(true);
