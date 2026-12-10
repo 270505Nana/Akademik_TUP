@@ -22,7 +22,7 @@ paths:
           schema:
             type: string
             format: uuid
-          description: ID Periode Sidang. Jika dikosongkan, otomatis memfilter data pada periode sidang yang saat ini aktif.
+          description: ID Periode Sidang. Jika dikosongkan, otomatis menampilkan data pada periode pelaksanaan aktif/mendatang serta pendaftaran yang belum selesai dijadwalkan.
         - in: query
           name: search
           schema:

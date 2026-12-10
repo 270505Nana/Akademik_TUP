@@ -90,32 +90,40 @@ export const getPenjadwalanSidangList = async ({
   statusPenjadwalan,
   skemaSidang,
 }) => {
-  let targetPeriodId = sidangPeriodId;
-
-  if (
-    targetPeriodId &&
-    typeof targetPeriodId === "string" &&
-    targetPeriodId.trim() !== ""
-  ) {
-    targetPeriodId = targetPeriodId.trim();
-  } else {
-    const activePeriod = await getActiveOrUpcomingPelaksanaanSidangPeriod();
-
-    if (activePeriod) {
-      targetPeriodId = activePeriod.id;
-    } else {
-      // Jika periode sudah lewat semua dan tidak ada periode aktif/mendatang, tampilkan kosong
-      return { total: 0, registrations: [] };
-    }
-  }
-
   const where = {
     isDraft: false,
     deletedAt: null,
   };
 
-  if (targetPeriodId) {
-    where.sidangPeriodId = targetPeriodId;
+  const unscheduledCondition = {
+    sidangPeriodId: { not: null },
+    OR: [
+      { tglSidang: null },
+      { ruanganSidangId: null },
+      { dosenPenguji1Id: null },
+      { dosenPenguji2Id: null },
+    ],
+  };
+
+  if (
+    sidangPeriodId &&
+    typeof sidangPeriodId === "string" &&
+    sidangPeriodId.trim() !== ""
+  ) {
+    where.sidangPeriodId = sidangPeriodId.trim();
+  } else {
+    const activePeriod = await getActiveOrUpcomingPelaksanaanSidangPeriod();
+
+    if (activePeriod) {
+      where.AND = [
+        ...(where.AND || []),
+        {
+          OR: [{ sidangPeriodId: activePeriod.id }, unscheduledCondition],
+        },
+      ];
+    } else {
+      where.AND = [...(where.AND || []), unscheduledCondition];
+    }
   }
 
   if (

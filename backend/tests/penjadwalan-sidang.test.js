@@ -792,7 +792,18 @@ describe("Penjadwalan Sidang - Skema Capstone & Validasi Konflik", () => {
         }),
       );
       const findArgs = findManySpy.mock.calls[0][0];
-      expect(findArgs.where.sidangPeriodId).toBe("period-pelaksanaan-aktif");
+      expect(findArgs.where.AND).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            OR: expect.arrayContaining([
+              { sidangPeriodId: "period-pelaksanaan-aktif" },
+              expect.objectContaining({
+                sidangPeriodId: { not: null },
+              }),
+            ]),
+          }),
+        ]),
+      );
     });
 
     it("harus fallback ke periode pelaksanaan mendatang jika tidak ada periode aktif", async () => {
@@ -826,11 +837,25 @@ describe("Penjadwalan Sidang - Skema Capstone & Validasi Konflik", () => {
         }),
       );
       const findArgs = findManySpy.mock.calls[0][0];
-      expect(findArgs.where.sidangPeriodId).toBe("period-pelaksanaan-upcoming");
+      expect(findArgs.where.AND).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            OR: expect.arrayContaining([
+              { sidangPeriodId: "period-pelaksanaan-upcoming" },
+              expect.objectContaining({
+                sidangPeriodId: { not: null },
+              }),
+            ]),
+          }),
+        ]),
+      );
     });
 
-    it("harus mengembalikan data kosong jika seluruh periode pelaksanaan sudah lewat dan tidak ada periode aktif/mendatang", async () => {
+    it("tetap mengambil pendaftaran yang belum dijadwalkan meskipun tidak ada periode pelaksanaan aktif/mendatang", async () => {
       vi.spyOn(prisma.sidangPeriod, "findFirst").mockResolvedValue(null);
+      const findManySpy = vi
+        .spyOn(prisma.sidangRegistration, "findMany")
+        .mockResolvedValue([]);
 
       const result = await getPenjadwalanSidangList({
         user: { role: "ADMIN" },
@@ -838,6 +863,20 @@ describe("Penjadwalan Sidang - Skema Capstone & Validasi Konflik", () => {
         take: 10,
       });
 
+      const findArgs = findManySpy.mock.calls[0][0];
+      expect(findArgs.where.AND).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            sidangPeriodId: { not: null },
+            OR: expect.arrayContaining([
+              { tglSidang: null },
+              { ruanganSidangId: null },
+              { dosenPenguji1Id: null },
+              { dosenPenguji2Id: null },
+            ]),
+          }),
+        ]),
+      );
       expect(result).toEqual({ total: 0, registrations: [] });
     });
 
