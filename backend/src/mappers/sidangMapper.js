@@ -4,6 +4,11 @@ export const mapSidangRegistrationToFrontend = (item, req) => {
   if (!item) return null;
 
   const uploads = item.sidangRegistrationUploads || [];
+  const isMahasiswa = req?.user?.role === "MAHASISWA";
+  const isSchedulePublished = Boolean(item.sidangPeriod?.isPublished);
+  const canViewSchedule =
+    !isMahasiswa ||
+    (isSchedulePublished && item.status !== "Pendaftaran Diterima");
 
   return {
     id: item.id,
@@ -23,8 +28,8 @@ export const mapSidangRegistrationToFrontend = (item, req) => {
     dosenPembimbing1Id: item.dosenPembimbing1Id,
     dosenPembimbing2Id: item.dosenPembimbing2Id,
     dosenWaliId: item.dosenWaliId,
-    dosenPenguji1Id: item.dosenPenguji1Id,
-    dosenPenguji2Id: item.dosenPenguji2Id,
+    dosenPenguji1Id: canViewSchedule ? item.dosenPenguji1Id : null,
+    dosenPenguji2Id: canViewSchedule ? item.dosenPenguji2Id : null,
     adminId: item.adminId,
     researchGroupId: item.researchGroupId,
     skemaSidang: item.skemaSidang,
@@ -35,17 +40,19 @@ export const mapSidangRegistrationToFrontend = (item, req) => {
     skorTesBahasa: item.skorTesBahasa,
     status: item.status,
     isDraft: item.isDraft,
-    isLocked: (item.isLocked || item.sidangPeriod?.isPublished) ?? false,
-    isPublished: item.sidangPeriod?.isPublished ?? false,
-    isInfoPenjadwalanReaded: item.isInfoPenjadwalanReaded ?? false,
+    isLocked: (item.isLocked || isSchedulePublished) ?? false,
+    isPublished: canViewSchedule ? isSchedulePublished : false,
+    isInfoPenjadwalanReaded: canViewSchedule
+      ? (item.isInfoPenjadwalanReaded ?? false)
+      : false,
     submittedAt: item.submittedAt,
     reviewNotes: item.reviewNotes,
-    tglSidang: item.tglSidang,
-    waktuMulai: item.waktuMulai,
-    waktuSelesai: item.waktuSelesai,
-    ruangan: item.ruangan,
-    ruanganId: item.ruanganId,
-    linkSidang: item.linkSidang,
+    tglSidang: canViewSchedule ? item.tglSidang : null,
+    waktuMulai: canViewSchedule ? item.waktuMulai : null,
+    waktuSelesai: canViewSchedule ? item.waktuSelesai : null,
+    ruangan: canViewSchedule ? item.ruangan : null,
+    ruanganId: canViewSchedule ? item.ruanganId : null,
+    linkSidang: canViewSchedule ? item.linkSidang : null,
     beritaAcaraUrl: item.beritaAcaraUrl,
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
@@ -58,8 +65,14 @@ export const mapSidangRegistrationToFrontend = (item, req) => {
       ? mapDosen(item.dosenPembimbing2)
       : null,
     dosenWali: item.dosenWali ? mapDosen(item.dosenWali) : null,
-    dosenPenguji1: item.dosenPenguji1 ? mapDosen(item.dosenPenguji1) : null,
-    dosenPenguji2: item.dosenPenguji2 ? mapDosen(item.dosenPenguji2) : null,
+    dosenPenguji1:
+      canViewSchedule && item.dosenPenguji1
+        ? mapDosen(item.dosenPenguji1)
+        : null,
+    dosenPenguji2:
+      canViewSchedule && item.dosenPenguji2
+        ? mapDosen(item.dosenPenguji2)
+        : null,
     admin: item.admin ? mapAdmin(item.admin) : null,
     researchGroup: item.researchGroup
       ? {

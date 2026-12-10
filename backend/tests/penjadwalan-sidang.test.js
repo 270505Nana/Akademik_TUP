@@ -1183,4 +1183,104 @@ describe("Penjadwalan Sidang - Skema Capstone & Validasi Konflik", () => {
       });
     });
   });
+
+  // ===============================================================
+  // SEKSI 7: Visibilitas Section Penjadwalan untuk Mahasiswa
+  // ===============================================================
+  describe("Visibilitas Section Penjadwalan pada SidangRegistration", () => {
+    beforeEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("mapSidangRegistrationToFrontend menyembunyikan section penjadwalan untuk MAHASISWA jika belum publish atau status Pendaftaran Diterima", async () => {
+      const { mapSidangRegistrationToFrontend } = await import("../src/mappers/sidangMapper.js");
+
+      const baseItem = {
+        id: "reg-vis-1",
+        status: "Siap Sidang",
+        tglSidang: "2026-12-10T09:00:00.000Z",
+        ruanganId: "room-1",
+        ruangan: "Ruang 101",
+        dosenPenguji1Id: "p1",
+        dosenPenguji2Id: "p2",
+        dosenPenguji1: { id: "p1", name: "Penguji 1" },
+        dosenPenguji2: { id: "p2", name: "Penguji 2" },
+        isInfoPenjadwalanReaded: true,
+        sidangPeriod: { id: "per-1", isPublished: false },
+      };
+
+      const mhsUnpublished = mapSidangRegistrationToFrontend(baseItem, {
+        user: { role: "MAHASISWA" },
+      });
+      expect(mhsUnpublished.tglSidang).toBeNull();
+      expect(mhsUnpublished.ruangan).toBeNull();
+      expect(mhsUnpublished.dosenPenguji1).toBeNull();
+      expect(mhsUnpublished.dosenPenguji2Id).toBeNull();
+      expect(mhsUnpublished.isPublished).toBe(false);
+      expect(mhsUnpublished.isInfoPenjadwalanReaded).toBe(false);
+
+      const mhsNotReady = mapSidangRegistrationToFrontend(
+        {
+          ...baseItem,
+          status: "Pendaftaran Diterima",
+          sidangPeriod: { id: "per-1", isPublished: true },
+        },
+        { user: { role: "MAHASISWA" } },
+      );
+      expect(mhsNotReady.tglSidang).toBeNull();
+      expect(mhsNotReady.dosenPenguji1).toBeNull();
+      expect(mhsNotReady.isPublished).toBe(false);
+
+      const mhsVisible = mapSidangRegistrationToFrontend(
+        {
+          ...baseItem,
+          status: "Siap Sidang",
+          sidangPeriod: { id: "per-1", isPublished: true },
+        },
+        { user: { role: "MAHASISWA" } },
+      );
+      expect(mhsVisible.tglSidang).toBe("2026-12-10T09:00:00.000Z");
+      expect(mhsVisible.ruangan).toBe("Ruang 101");
+      expect(mhsVisible.dosenPenguji1Id).toBe("p1");
+      expect(mhsVisible.isPublished).toBe(true);
+      expect(mhsVisible.isInfoPenjadwalanReaded).toBe(true);
+
+      const mhsAfterSiapSidang = mapSidangRegistrationToFrontend(
+        {
+          ...baseItem,
+          status: "Selesai Sidang",
+          sidangPeriod: { id: "per-1", isPublished: true },
+        },
+        { user: { role: "MAHASISWA" } },
+      );
+      expect(mhsAfterSiapSidang.tglSidang).toBe("2026-12-10T09:00:00.000Z");
+      expect(mhsAfterSiapSidang.isPublished).toBe(true);
+
+      const adminView = mapSidangRegistrationToFrontend(baseItem, {
+        user: { role: "ADMIN" },
+      });
+      expect(adminView.tglSidang).toBe("2026-12-10T09:00:00.000Z");
+      expect(adminView.dosenPenguji1Id).toBe("p1");
+    });
+
+    it("toggleReadInfoPenjadwalan menolak (404) jika status masih Pendaftaran Diterima meskipun periode isPublished", async () => {
+      vi.spyOn(prisma.sidangRegistration, "findUnique").mockResolvedValue({
+        id: "reg-read-1",
+        status: "Pendaftaran Diterima",
+        deletedAt: null,
+        mahasiswa: { userId: "u1" },
+        sidangPeriod: { id: "per-1", isPublished: true },
+      });
+
+      const { toggleReadInfoPenjadwalan } = await import("../src/services/penjadwalanSidangService.js");
+      await expect(
+        toggleReadInfoPenjadwalan({
+          id: "reg-read-1",
+          user: { id: "u1", role: "MAHASISWA" },
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 404,
+      });
+    });
+  });
 });

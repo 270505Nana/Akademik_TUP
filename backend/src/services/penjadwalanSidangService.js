@@ -1196,7 +1196,8 @@ export const toggleReadInfoPenjadwalan = async ({ id, user }) => {
   if (
     !registration ||
     registration.deletedAt ||
-    !registration.sidangPeriod?.isPublished
+    !registration.sidangPeriod?.isPublished ||
+    registration.status === "Pendaftaran Diterima"
   ) {
     const error = new Error("Pendaftaran sidang tidak ditemukan");
     error.statusCode = 404;
