@@ -16,6 +16,8 @@ import {
   generateExportSidangZipFilename,
   groupPenjadwalanSidangRegistrations,
   findCapstoneGroupMembers,
+  resolveTargetPelaksanaanPeriod,
+  validateTglSidangInPeriod,
 } from "../utils/penjadwalanSidangHelper.js";
 
 export const resolveStatusSidang = (penguji1, penguji2, tglSidang, ruangan) => {
@@ -88,32 +90,40 @@ export const getPenjadwalanSidangList = async ({
   statusPenjadwalan,
   skemaSidang,
 }) => {
-  let targetPeriodId = sidangPeriodId;
-
-  if (
-    targetPeriodId &&
-    typeof targetPeriodId === "string" &&
-    targetPeriodId.trim() !== ""
-  ) {
-    targetPeriodId = targetPeriodId.trim();
-  } else {
-    const activePeriod = await getActiveOrUpcomingPelaksanaanSidangPeriod();
-
-    if (activePeriod) {
-      targetPeriodId = activePeriod.id;
-    } else {
-      // Jika periode sudah lewat semua dan tidak ada periode aktif/mendatang, tampilkan kosong
-      return { total: 0, registrations: [] };
-    }
-  }
-
   const where = {
     isDraft: false,
     deletedAt: null,
   };
 
-  if (targetPeriodId) {
-    where.sidangPeriodId = targetPeriodId;
+  const unscheduledCondition = {
+    sidangPeriodId: { not: null },
+    OR: [
+      { tglSidang: null },
+      { ruanganSidangId: null },
+      { dosenPenguji1Id: null },
+      { dosenPenguji2Id: null },
+    ],
+  };
+
+  if (
+    sidangPeriodId &&
+    typeof sidangPeriodId === "string" &&
+    sidangPeriodId.trim() !== ""
+  ) {
+    where.sidangPeriodId = sidangPeriodId.trim();
+  } else {
+    const activePeriod = await getActiveOrUpcomingPelaksanaanSidangPeriod();
+
+    if (activePeriod) {
+      where.AND = [
+        ...(where.AND || []),
+        {
+          OR: [{ sidangPeriodId: activePeriod.id }, unscheduledCondition],
+        },
+      ];
+    } else {
+      where.AND = [...(where.AND || []), unscheduledCondition];
+    }
   }
 
   if (
@@ -348,6 +358,9 @@ export const setPengujiSidang = async ({
     throw error;
   }
 
+  const targetPeriod = await resolveTargetPelaksanaanPeriod(sidangPeriodId);
+  validateTglSidangInPeriod(tglSidang, targetPeriod);
+
   // Validasi bentrok jika jadwal sidang sudah ditentukan sebelumnya
   if (registration.tglSidang) {
     const conflictMessage = await checkJadwalConflict({
@@ -534,7 +547,25 @@ export const batchSetPengujiSidang = async (items, { user, dosen } = {}) => {
     }
   }
 
-  // 1. Validasi bentrok antar item di dalam batch (jika sudah ada tglSidang)
+  // 1. Validasi periode tujuan dan rentang tanggal sidang untuk setiap item
+  const periodCache = new Map();
+  const itemTargetPeriodMap = new Map();
+  for (const item of items) {
+    const cacheKey =
+      typeof item.sidangPeriodId === "string" &&
+      item.sidangPeriodId.trim() !== ""
+        ? item.sidangPeriodId.trim()
+        : "__ACTIVE__";
+    let targetPeriod = periodCache.get(cacheKey);
+    if (!targetPeriod) {
+      targetPeriod = await resolveTargetPelaksanaanPeriod(item.sidangPeriodId);
+      periodCache.set(cacheKey, targetPeriod);
+    }
+    validateTglSidangInPeriod(item.tglSidang, targetPeriod);
+    itemTargetPeriodMap.set(item.id, targetPeriod.id);
+  }
+
+  // 2. Validasi bentrok antar item di dalam batch (jika sudah ada tglSidang)
   const scheduledItems = items
     .map((item) => {
       const reg = registrationMap.get(item.id);
@@ -607,7 +638,12 @@ export const batchSetPengujiSidang = async (items, { user, dosen } = {}) => {
  * Catatan: Endpoint ini hanya untuk Admin. Admin tidak dibatasi oleh status isLocked
  * (status isLocked secara khusus ditujukan untuk membatasi Ketua KK agar tidak mengubah penguji).
  */
-export const setJadwalSidang = async ({ id, tglSidang, ruanganSidangId }) => {
+export const setJadwalSidang = async ({
+  id,
+  tglSidang,
+  ruanganSidangId,
+  sidangPeriodId,
+}) => {
   const registration = await prisma.sidangRegistration.findUnique({
     where: { id },
   });
@@ -627,6 +663,9 @@ export const setJadwalSidang = async ({ id, tglSidang, ruanganSidangId }) => {
     error.statusCode = 404;
     throw error;
   }
+
+  const targetPeriod = await resolveTargetPelaksanaanPeriod(sidangPeriodId);
+  validateTglSidangInPeriod(tglSidang, targetPeriod);
 
   const groupMembers = await findCapstoneGroupMembers(registration);
   const groupIds = groupMembers.map((m) => m.id);
@@ -675,6 +714,7 @@ export const setJadwalSidang = async ({ id, tglSidang, ruanganSidangId }) => {
       data: {
         tglSidang: new Date(tglSidang),
         ruanganSidangId,
+        sidangPeriodId: targetPeriod.id,
         status: statusBaru,
         isInfoPenjadwalanReaded: false,
       },
@@ -696,6 +736,7 @@ export const setJadwalSidang = async ({ id, tglSidang, ruanganSidangId }) => {
         data: {
           tglSidang: new Date(tglSidang),
           ruanganSidangId,
+          sidangPeriodId: targetPeriod.id,
           status: statusBaru,
           isInfoPenjadwalanReaded: false,
         },
@@ -758,7 +799,25 @@ export const batchSetJadwalSidang = async (items) => {
     }
   }
 
-  // 1. Validasi bentrok antar item di dalam batch
+  // 1. Validasi periode tujuan dan rentang tanggal sidang untuk setiap item
+  const periodCache = new Map();
+  const itemTargetPeriodMap = new Map();
+  for (const item of items) {
+    const cacheKey =
+      typeof item.sidangPeriodId === "string" &&
+      item.sidangPeriodId.trim() !== ""
+        ? item.sidangPeriodId.trim()
+        : "__ACTIVE__";
+    let targetPeriod = periodCache.get(cacheKey);
+    if (!targetPeriod) {
+      targetPeriod = await resolveTargetPelaksanaanPeriod(item.sidangPeriodId);
+      periodCache.set(cacheKey, targetPeriod);
+    }
+    validateTglSidangInPeriod(item.tglSidang, targetPeriod);
+    itemTargetPeriodMap.set(item.id, targetPeriod.id);
+  }
+
+  // 2. Validasi bentrok antar item di dalam batch
   const itemsWithMeta = items.map((item) => {
     const reg = registrationMap.get(item.id);
     return {
@@ -819,6 +878,7 @@ export const batchSetJadwalSidang = async (items) => {
         data: {
           tglSidang: new Date(item.tglSidang),
           ruanganSidangId: item.ruanganSidangId,
+          sidangPeriodId: itemTargetPeriodMap.get(item.id),
           status: statusBaru,
           isInfoPenjadwalanReaded: false,
         },
@@ -990,6 +1050,7 @@ export const setPengujiJadwalSidang = async ({
   dosenPenguji2Id,
   tglSidang,
   ruanganSidangId,
+  sidangPeriodId,
 }) => {
   const registration = await prisma.sidangRegistration.findUnique({
     where: { id },
@@ -1055,6 +1116,9 @@ export const setPengujiJadwalSidang = async ({
     throw error;
   }
 
+  const targetPeriod = await resolveTargetPelaksanaanPeriod(sidangPeriodId);
+  validateTglSidangInPeriod(tglSidang, targetPeriod);
+
   // Kumpulkan semua dosen yang terlibat dalam sidang ini (Pembimbing 1 & 2, Penguji 1 & 2 yang baru)
   const involvedDosenIds = Array.from(
     new Set([...pembimbingIds, dosenPenguji1Id, dosenPenguji2Id].filter(Boolean)),
@@ -1092,6 +1156,7 @@ export const setPengujiJadwalSidang = async ({
         dosenPenguji2Id,
         tglSidang: new Date(tglSidang),
         ruanganSidangId,
+        sidangPeriodId: targetPeriod.id,
         status: statusBaru,
         isInfoPenjadwalanReaded: false,
       },
@@ -1109,6 +1174,7 @@ export const setPengujiJadwalSidang = async ({
           dosenPenguji2Id,
           tglSidang: new Date(tglSidang),
           ruanganSidangId,
+          sidangPeriodId: targetPeriod.id,
           status: statusBaru,
           isInfoPenjadwalanReaded: false,
         },
@@ -1138,7 +1204,8 @@ export const toggleReadInfoPenjadwalan = async ({ id, user }) => {
   if (
     !registration ||
     registration.deletedAt ||
-    !registration.sidangPeriod?.isPublished
+    !registration.sidangPeriod?.isPublished ||
+    registration.status === "Pendaftaran Diterima"
   ) {
     const error = new Error("Pendaftaran sidang tidak ditemukan");
     error.statusCode = 404;

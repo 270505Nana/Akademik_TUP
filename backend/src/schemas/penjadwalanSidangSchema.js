@@ -125,6 +125,14 @@ export const setJadwalSidangSchema = z.object({
     })
     .trim()
     .min(1, "ID ruangan sidang wajib diisi"),
+  sidangPeriodId: z
+    .string({
+      error: "ID periode sidang harus berupa string",
+    })
+    .trim()
+    .uuid("Format ID periode sidang tidak valid")
+    .nullable()
+    .optional(),
 });
 
 /**
@@ -162,6 +170,14 @@ export const batchSetJadwalItemSchema = z.object({
     })
     .trim()
     .min(1, "ID ruangan sidang wajib diisi"),
+  sidangPeriodId: z
+    .string({
+      error: "ID periode sidang harus berupa string",
+    })
+    .trim()
+    .uuid("Format ID periode sidang tidak valid")
+    .nullable()
+    .optional(),
 });
 
 /**
@@ -241,6 +257,14 @@ export const setPengujiJadwalSidangSchema = z
       })
       .trim()
       .min(1, "ID ruangan sidang wajib diisi"),
+    sidangPeriodId: z
+      .string({
+        error: "ID periode sidang harus berupa string",
+      })
+      .trim()
+      .uuid("Format ID periode sidang tidak valid")
+      .nullable()
+      .optional(),
   })
   .refine((data) => data.dosenPenguji1Id !== data.dosenPenguji2Id, {
     path: ["dosenPenguji2Id"],

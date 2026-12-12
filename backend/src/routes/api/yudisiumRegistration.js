@@ -670,6 +670,10 @@ router.get(
  *           schema:
  *             type: object
  *             properties:
+ *               yudisiumPeriodId:
+ *                 type: string
+ *                 nullable: true
+ *                 description: ID periode yudisium tujuan (UUID, opsional)
  *               message:
  *                 type: string
  *                 nullable: true
@@ -688,7 +692,7 @@ router.get(
  *       401:
  *         description: Unauthorized
  *       404:
- *         description: Registration or admin not found
+ *         description: Registration, admin or period not found
  */
 router.put(
   "/:id/approve",

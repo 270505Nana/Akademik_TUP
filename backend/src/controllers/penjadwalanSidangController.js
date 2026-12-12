@@ -72,12 +72,13 @@ const batchSetPengujiSidang = asyncHandler(async (req, res) => {
 // Catatan: Admin tidak dibatasi oleh isLocked (isLocked khusus untuk membatasi Ketua KK)
 const setJadwalSidang = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const { tglSidang, ruanganSidangId } = req.body;
+  const { tglSidang, ruanganSidangId, sidangPeriodId } = req.body;
 
   const updatedRegistration = await penjadwalanSidangService.setJadwalSidang({
     id,
     tglSidang,
     ruanganSidangId,
+    sidangPeriodId,
   });
 
   res.json({
@@ -135,8 +136,13 @@ const toggleLockSidangRegistration = asyncHandler(async (req, res) => {
 // Catatan: Admin tidak dibatasi oleh isLocked (isLocked khusus untuk membatasi Ketua KK)
 const setPengujiJadwalSidang = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const { dosenPenguji1Id, dosenPenguji2Id, tglSidang, ruanganSidangId } =
-    req.body;
+  const {
+    dosenPenguji1Id,
+    dosenPenguji2Id,
+    tglSidang,
+    ruanganSidangId,
+    sidangPeriodId,
+  } = req.body;
 
   const updatedRegistration =
     await penjadwalanSidangService.setPengujiJadwalSidang({
@@ -145,6 +151,7 @@ const setPengujiJadwalSidang = asyncHandler(async (req, res) => {
       dosenPenguji2Id,
       tglSidang,
       ruanganSidangId,
+      sidangPeriodId,
     });
 
   res.json({

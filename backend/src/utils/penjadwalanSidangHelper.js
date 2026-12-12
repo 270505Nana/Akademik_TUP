@@ -446,6 +446,84 @@ export const getActiveOrUpcomingPelaksanaanSidangPeriod = async () => {
 export const getActiveOrLatestPelaksanaanSidangPeriod = getActiveOrUpcomingPelaksanaanSidangPeriod;
 
 /**
+ * Menentukan periode pelaksanaan tujuan saat penjadwalan.
+ * Jika sidangPeriodId diisi, validasi periode tersebut (harus ada & berkategori pelaksanaan).
+ * Jika null/kosong, gunakan periode pelaksanaan yang sedang aktif (isOpen: true).
+ */
+export const resolveTargetPelaksanaanPeriod = async (sidangPeriodId) => {
+  if (typeof sidangPeriodId === "string" && sidangPeriodId.trim() !== "") {
+    const period = await prisma.sidangPeriod.findFirst({
+      where: {
+        id: sidangPeriodId.trim(),
+        deletedAt: null,
+      },
+    });
+
+    if (!period) {
+      const error = new Error("Periode sidang tidak ditemukan");
+      error.statusCode = 404;
+      throw error;
+    }
+
+    if (period.category !== "pelaksanaan") {
+      const error = new Error(
+        "Periode sidang yang dipilih harus berkategori pelaksanaan",
+      );
+      error.statusCode = 400;
+      throw error;
+    }
+
+    return period;
+  }
+
+  const activePeriod = await prisma.sidangPeriod.findFirst({
+    where: {
+      category: "pelaksanaan",
+      isOpen: true,
+      deletedAt: null,
+    },
+    orderBy: { updatedAt: "desc" },
+  });
+
+  if (!activePeriod) {
+    const error = new Error(
+      "Tidak ada periode pelaksanaan sidang yang aktif",
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+
+  return activePeriod;
+};
+
+/**
+ * Memvalidasi bahwa tglSidang berada dalam rentang startDate - endDate periode pelaksanaan.
+ */
+export const validateTglSidangInPeriod = (tglSidang, period) => {
+  const tgl = new Date(tglSidang);
+  const periodStart = new Date(period.startDate);
+  const periodEnd = new Date(period.endDate);
+
+  // Jika endDate disimpan sebagai tepat pukul 00:00:00.000Z (date-only), anggap berlaku hingga akhir hari
+  if (
+    periodEnd.getUTCHours() === 0 &&
+    periodEnd.getUTCMinutes() === 0 &&
+    periodEnd.getUTCSeconds() === 0 &&
+    periodEnd.getUTCMilliseconds() === 0
+  ) {
+    periodEnd.setUTCHours(23, 59, 59, 999);
+  }
+
+  if (tgl < periodStart || tgl > periodEnd) {
+    const error = new Error(
+      `Tanggal sidang (${formatWibDateTime(tgl)}) berada di luar rentang periode pelaksanaan "${period.name}" (${formatWibDateTime(periodStart)} - ${formatWibDateTime(periodEnd)})`,
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+};
+
+/**
  * Mengekstrak daftar unik Mahasiswa dan Dosen yang terlibat pada jadwal sidang
  */
 export const extractUsersTerlibatSidang = (jadwalList) => {
