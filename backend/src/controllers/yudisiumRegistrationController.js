@@ -165,6 +165,25 @@ export const approveYudisiumRegistration = asyncHandler(async (req, res) => {
 });
 
 /**
+ * Finalize Yudisium Registration (Admin Response)
+ * PUT /api/yudisium-registrations/:id/finalize
+ */
+export const finalizeYudisiumRegistration = asyncHandler(async (req, res) => {
+  const data = await yudisiumRegistrationService.finalizeYudisiumRegistration(
+    {
+      id: req.params.id,
+      ...req.body,
+      adminId: req.user.id,
+    },
+    req
+  );
+  res.json({
+    message: "Hasil sidang yudisium berhasil difinalisasi",
+    data,
+  });
+});
+
+/**
  * Reject/Request Revision for Yudisium Registration (Admin Response)
  * PUT /api/yudisium-registrations/:id/reject
  */
