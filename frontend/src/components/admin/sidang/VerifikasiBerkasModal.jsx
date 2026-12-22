@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { X, ChevronRight, ChevronLeft, CheckCircle2, XCircle, User, Hash, BookOpen, GraduationCap, FileText, Calendar, MessageSquare, Clock, Check, Loader, AlertTriangle, Download, Languages, Link as LinkIcon, ExternalLink, Pencil } from 'lucide-react';
+import { X, ChevronRight, ChevronLeft, CheckCircle2, XCircle, User, Hash, BookOpen, GraduationCap, FileText, Calendar, MessageSquare, Clock, Check, Loader, AlertTriangle, Download, Languages, Link as LinkIcon, ExternalLink, Pencil, Lock } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { downloadSidangRegistrationUpload, getSidangRegistrationById, approveSidangRegistration, rejectSidangRegistration, getTemplatesByCategory, adminEditSidangRegistration } from '../../../service/api';
 import { DOCUMENT_CONFIG, SECTIONS, getEffectiveSidangSchemeAndJalur } from '../../../requirement/sidangDocument';
@@ -17,6 +17,8 @@ const BERKAS_STATUS = { SESUAI: 'sesuai', BERMASALAH: 'bermasalah', UNCHECKED: '
 const SKEMA_OPTIONS = [
   { value: 'Sidang Reguler', label: 'Sidang Reguler', desc: 'Sidang presentasi tugas akhir secara reguler' },
   { value: 'Non Sidang', label: 'Non Sidang', desc: 'Jalur kelulusan alternatif (Publikasi / HKI)' },
+  { value: 'Capstone', label: 'Capstone', desc: 'Sidang kelompok, anggota dikelompokkan berdasarkan judul yang sama' },
+  { value: 'Sidang Khusus Prodi', label: 'Sidang Khusus Prodi', desc: 'Sidang dengan ketentuan khusus program studi' },
 ];
 
 const JALUR_NON_SIDANG_OPTIONS = [
@@ -94,6 +96,25 @@ const InfoCard = ({ label, value, icon: Icon, highlight }) => (
   </div>
 );
 
+// Alasan admin tidak boleh edit (aturan BE editSidangRegistrationByAdmin); null = boleh edit
+const SIDANG_APPROVED_STATUSES = ['Pendaftaran Diterima', 'Siap Sidang', 'Selesai Sidang'];
+const getSidangAdminEditBlockReason = (r) => {
+  if (!r?.id || r.deletedAt) return 'Pendaftaran tidak ditemukan atau sudah dihapus';
+  if (r.isEdit != null) return 'Mahasiswa sedang dalam masa izin edit (Perlu Revisi)';
+  if (r.isDraft) return 'Pendaftaran masih berstatus draft';
+  if (r.sidangPeriodId != null || SIDANG_APPROVED_STATUSES.includes(r.status)) return 'Pendaftaran sudah disetujui';
+  return null;
+};
+
+const LockedEditBadge = ({ reason }) => (
+  <span
+    title={`Data tidak dapat diedit: ${reason}`}
+    style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 6, fontSize: 11, fontWeight: 600, border: '1px solid #E2E8F0', background: '#F8FAFC', color: '#64748B' }}
+  >
+    <Lock size={12} /> Tidak dapat diedit · {reason}
+  </span>
+);
+
 const Step1 = ({ registration, prodiName, onEditSaved }) => {
   const s = registration?.mahasiswa || registration?.student || {};
   const r = registration || {};
@@ -118,6 +139,7 @@ const Step1 = ({ registration, prodiName, onEditSaved }) => {
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [editError, setEditError] = useState(null);
   const [editSuccess, setEditSuccess] = useState(false);
+  const editBlockReason = getSidangAdminEditBlockReason(r);
 
   useEffect(() => {
     setEditProgram(r.program || '');
@@ -167,7 +189,8 @@ const Step1 = ({ registration, prodiName, onEditSaved }) => {
           <User size={16} color={CLR.red} />
           <span style={{ fontSize: 12, fontWeight: 700, color: '#B91C1C', textTransform: 'uppercase', letterSpacing: 0.5 }}>Tahap 1: Informasi Mahasiswa</span>
         </div>
-        {!isEditing && (
+        {!isEditing && editBlockReason && <LockedEditBadge reason={editBlockReason} />}
+        {!isEditing && !editBlockReason && (
           <button
             onClick={() => setIsEditing(true)}
             style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '5px 12px', borderRadius: 6, fontSize: 11, fontWeight: 700, border: '1.5px solid #FECACA', background: '#fff', color: '#B91C1C', cursor: 'pointer' }}
@@ -553,17 +576,29 @@ const Step3Revisi = ({ berkasStatuses, uploads, dueDate, setDueDate, message, se
   );
 };
 
+const PERIOD_STATUS_STYLE = {
+  'Dibuka': { color: CLR.green, bg: '#DCFCE7' },
+  'Mendatang': { color: '#1D4ED8', bg: '#DBEAFE' },
+  'Belum Dibuka': { color: '#B45309', bg: '#FEF3C7' },
+};
+
 const Step3Approve = ({
   periods,
   selectedPeriodId,
   onSelectPeriod,
+  pairedPeriodId,
   uploads,
+  schemeOptions,
   schemeFinal,
   onSelectScheme,
   jalurNonSidangFinal,
   onToggleJalur,
 }) => {
   const isNonSidang = String(schemeFinal || '').toLowerCase().includes('non');
+  // Periode pelaksanaan yang belum berakhir; pasangan periode pendaftaran ditaruh paling atas
+  const availablePeriods = periods
+    .filter(p => new Date(p.endDate) >= new Date())
+    .sort((a, b) => (b.id === pairedPeriodId) - (a.id === pairedPeriodId));
 
   return (
     <div>
@@ -577,8 +612,8 @@ const Step3Approve = ({
         <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 10 }}>
           <GraduationCap size={13} style={{ marginRight: 6, verticalAlign: 'middle' }} /> Skema Sidang Final *
         </label>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-          {SKEMA_OPTIONS.map((opt) => {
+        <div style={{ display: 'grid', gridTemplateColumns: schemeOptions.length > 1 ? '1fr 1fr' : '1fr', gap: 10 }}>
+          {schemeOptions.map((opt) => {
             const isSelected = schemeFinal === opt.value;
             return (
               <div
@@ -688,23 +723,26 @@ const Step3Approve = ({
 
       <div>
         <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 12 }}><Calendar size={13} style={{ marginRight: 6, verticalAlign: 'middle' }} /> Periode Sidang *</label>
-        {periods.length === 0 ? (
-          <div style={{ padding: '16px', background: '#FFF7ED', border: '1px solid #FED7AA', borderRadius: 8, fontSize: 13, color: '#92400E', display: 'flex', alignItems: 'center', gap: 8 }}><AlertTriangle size={16} /> Belum ada periode sidang yang tersedia. Buat periode terlebih dahulu di menu Atur Periode.</div>
+        {availablePeriods.length === 0 ? (
+          <div style={{ padding: '16px', background: '#FFF7ED', border: '1px solid #FED7AA', borderRadius: 8, fontSize: 13, color: '#92400E', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <AlertTriangle size={16} />
+            {periods.length === 0
+              ? 'Belum ada periode sidang yang tersedia. Buat periode terlebih dahulu di menu Atur Periode.'
+              : 'Semua periode pelaksanaan sudah berakhir. Buat periode baru terlebih dahulu di menu Atur Periode.'}
+          </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {periods
-              .filter(p => new Date(p.endDate) >= new Date())
+            {availablePeriods
               .map(p => {
-                const now = new Date();
-                const start = new Date(p.startDate);
-                const end = new Date(p.endDate);
-                const status = now >= start && now <= end ? 'Aktif'
-                  : now < start ? 'Mendatang'
-                    : 'Selesai';
-                const statusColor = status === 'Aktif' ? CLR.green : status === 'Mendatang' ? '#1D4ED8' : CLR.sub;
-                const statusBg = status === 'Aktif' ? '#DCFCE7' : status === 'Mendatang' ? '#DBEAFE' : '#F1F5F9';
+                // Status mengikuti BE: periode yang dipakai penjadwalan = periode pelaksanaan isOpen
+                const status = p.isOpen === true ? 'Dibuka'
+                  : new Date() < new Date(p.startDate) ? 'Mendatang'
+                    : 'Belum Dibuka';
+                const { color: statusColor, bg: statusBg } = PERIOD_STATUS_STYLE[status];
                 const isSelected = selectedPeriodId === p.id;
-                const fmtDate = (d) => new Date(d).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+                const isPaired = p.id === pairedPeriodId;
+                // Tanggal periode disimpan BE dalam UTC (00:00Z / 23:59:59Z); tampilkan UTC agar tidak maju 1 hari di WIB
+                const fmtDate = (d) => new Date(d).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
                 return (
                   <div
@@ -731,9 +769,14 @@ const Step3Approve = ({
                         <div style={{ fontSize: 11, color: CLR.sub, marginTop: 2 }}>
                           {fmtDate(p.startDate)} — {fmtDate(p.endDate)}
                         </div>
+                        {isPaired && (
+                          <div style={{ fontSize: 10.5, fontWeight: 700, color: '#1D4ED8', marginTop: 4 }}>
+                            Sesuai periode pendaftaran mahasiswa
+                          </div>
+                        )}
                       </div>
                     </div>
-                    <span style={{ fontSize: 10, fontWeight: 700, padding: '3px 10px', borderRadius: 9999, background: statusBg, color: statusColor }}>
+                    <span style={{ fontSize: 10, fontWeight: 700, padding: '3px 10px', borderRadius: 9999, background: statusBg, color: statusColor, flexShrink: 0 }}>
                       {status}
                     </span>
                   </div>
@@ -748,12 +791,30 @@ const Step3Approve = ({
 
 //  VerifikasiBerkasModal (Main) 
 
-const getInitialScheme = (reg) => {
-  const raw = reg?.skemaSidangFinal || reg?.skemaSidang || reg?.sidangScheme || 'Sidang Reguler';
-  if (String(raw).toLowerCase().includes('non')) {
-    return 'Non Sidang';
-  }
+// Teks skema -> nilai SKEMA_OPTIONS (Capstone = mengandung "capstone", sama dengan BE)
+const normalizeScheme = (value) => {
+  const raw = String(value || '').trim().toLowerCase();
+  if (!raw) return null;
+  const exact = SKEMA_OPTIONS.find((opt) => opt.value.toLowerCase() === raw);
+  if (exact) return exact.value;
+  if (raw.includes('non')) return 'Non Sidang';
+  if (raw.includes('capstone')) return 'Capstone';
+  if (raw.includes('khusus')) return 'Sidang Khusus Prodi';
   return 'Sidang Reguler';
+};
+
+// Skema final yang boleh dipilih, mengikuti skema pengajuan mahasiswa:
+// Capstone & Sidang Khusus Prodi tidak bisa diganti; Reguler / Non Sidang hanya bisa saling tukar
+const getAllowedSchemes = (reg) => {
+  const submitted = normalizeScheme(reg?.skemaSidang || reg?.sidangScheme) || 'Sidang Reguler';
+  if (submitted === 'Capstone' || submitted === 'Sidang Khusus Prodi') return [submitted];
+  return ['Sidang Reguler', 'Non Sidang'];
+};
+
+const getInitialScheme = (reg) => {
+  const allowed = getAllowedSchemes(reg);
+  const current = normalizeScheme(reg?.skemaSidangFinal || reg?.skemaSidang || reg?.sidangScheme);
+  return allowed.includes(current) ? current : allowed[0];
 };
 
 const getInitialJalur = (reg) => {
@@ -812,6 +873,21 @@ const VerifikasiBerkasModal = ({
   const m = localRegistration?.mahasiswa || localRegistration?.student;
   const prodiName = m?.studyProgram?.name ?? '-';
   const periods = Object.values(periodMap ?? {}).filter(p => p?.category === 'pelaksanaan');
+  // Pasangan periode pendaftaran mahasiswa: nama & tahun sama (aturan pairPeriods di BE)
+  const registrationPeriod = periodMap?.[registration?.sidangRegistrationPeriodId] ?? null;
+  const pairedPeriod = registrationPeriod
+    ? periods.find(p => p.name === registrationPeriod.name && p.period === registrationPeriod.period) ?? null
+    : null;
+  const pairedPeriodId = pairedPeriod?.id ?? null;
+
+  // Pilihan skema final mengikuti skema pengajuan (data terbaru, termasuk hasil admin edit)
+  const allowedSchemes = getAllowedSchemes(localRegistration);
+  const allowedSchemesKey = allowedSchemes.join('|');
+  const schemeOptions = SKEMA_OPTIONS.filter((opt) => allowedSchemes.includes(opt.value));
+  useEffect(() => {
+    const allowed = allowedSchemesKey.split('|');
+    setSchemeFinal((prev) => (allowed.includes(prev) ? prev : allowed[0]));
+  }, [allowedSchemesKey]);
 
   // Fetch daftar template berkas wajib, test bahasa, dan non-sidang aktif dari backend
   const [decision, setDecision] = useState(null); // null | 'approve' | 'reject'
@@ -956,6 +1032,13 @@ const VerifikasiBerkasModal = ({
     setSchemeFinal(getInitialScheme(registration));
     setJalurNonSidangFinal(getInitialJalur(registration));
   }, [registration]);
+
+  // Belum ada periode terpilih: pilih otomatis pasangan periode pendaftaran (bila belum berakhir)
+  const pairedPeriodEnd = pairedPeriod?.endDate;
+  useEffect(() => {
+    if (!pairedPeriodId || new Date(pairedPeriodEnd) < new Date()) return;
+    setSelectedPeriodId(prev => prev ?? pairedPeriodId);
+  }, [pairedPeriodId, pairedPeriodEnd]);
 
   // Reset previewFile ke berkas pertama setiap kali registration berubah (modal dibuka untuk mahasiswa baru)
   useEffect(() => {
@@ -1179,9 +1262,11 @@ const VerifikasiBerkasModal = ({
                 ) : (
                   <Step3Approve
                     periods={periods}
+                    pairedPeriodId={pairedPeriodId}
                     selectedPeriodId={selectedPeriodId}
                     onSelectPeriod={setSelectedPeriodId}
                     uploads={uploads}
+                    schemeOptions={schemeOptions}
                     schemeFinal={schemeFinal}
                     onSelectScheme={setSchemeFinal}
                     jalurNonSidangFinal={jalurNonSidangFinal}

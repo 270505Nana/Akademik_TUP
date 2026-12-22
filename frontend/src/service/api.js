@@ -56,9 +56,20 @@ export const loginUser = async ({ email, password }) => {
 };
 
 // ------------------------------------------- MAHASISWA SIDE-------------------------------------------
+// Gabungkan request yang sedang berjalan untuk userId sama (tanpa cache)
+const studentDataInFlight = new Map();
+
 export const getStudentData = async (userId) => {
-  const response = await api.get(`/api/mahasiswa/${userId}`);
-  return response.data;
+  const key = String(userId);
+  if (studentDataInFlight.has(key)) return studentDataInFlight.get(key);
+
+  const request = api
+    .get(`/api/mahasiswa/${userId}`)
+    .then((response) => response.data)
+    .finally(() => studentDataInFlight.delete(key));
+
+  studentDataInFlight.set(key, request);
+  return request;
 };
 
 export const saveStudentData = async (userId, payload) => {
@@ -395,6 +406,15 @@ export const submitSidangRegistration = async (payload) => {
   return response.data?.data ?? response.data;
 };
 
+// Cek anggota kelompok Capstone berdasarkan judul (nama & NIM disensor BE)
+export const cekKelompokCapstone = async (judul) => {
+  const response = await api.get("/api/sidang-registrations/cek-kelompok-capstone", {
+    params: { judul },
+  });
+  const data = response.data?.data ?? response.data;
+  return Array.isArray(data) ? data : [];
+};
+
 // ------------------------------------------- YUDISIUM STUDENT -------------------------------------------
 export const saveYudisiumRegistration = async (payload) => {
   const response = await api.post("/api/yudisium-registrations/", payload);
@@ -456,8 +476,20 @@ export const getYudisiumRegistrationById = async (id) => {
   return response.data?.data ?? response.data;
 };
 
+// Admin edit data yudisium tanpa mengubah status (schema strict)
+export const adminEditYudisiumRegistration = async (registrationId, payload) => {
+  const response = await api.put(`/api/yudisium-registrations/${registrationId}/admin-edit`, payload);
+  return response.data?.data ?? response.data;
+};
+
 export const approveYudisiumRegistration = async (registrationId, payload) => {
   const response = await api.put(`/api/yudisium-registrations/${registrationId}/approve`, payload);
+  return response.data?.data ?? response.data;
+};
+
+// Finalisasi yudisium (predikat dihitung BE)
+export const finalizeYudisiumRegistration = async (registrationId, payload) => {
+  const response = await api.put(`/api/yudisium-registrations/${registrationId}/finalize`, payload);
   return response.data?.data ?? response.data;
 };
 
@@ -581,6 +613,12 @@ export const toggleLockJadwalAdmin = async (id) => {
   return response.data;
 };
 
+// Publish / batal publish jadwal satu periode pelaksanaan (admin)
+export const togglePublishJadwalPeriode = async (sidangPeriodId) => {
+  const response = await api.patch(`/api/penjadwalan-sidang/period/${sidangPeriodId}/toggle-publish`);
+  return response.data;
+};
+
 export const uploadNotaDinas = async (id, file) => {
   const formData = new FormData();
   formData.append('notaDinasFile', file);
@@ -594,6 +632,26 @@ export const downloadNotaDinas = async (id) => {
   return response;
 };
 
+// Export penjadwalan (admin) -> zip jadwal + data user; tanpa sidangPeriodId pakai periode aktif/mendatang
+export const exportJadwalSidangAdmin = async (params = {}) => {
+  try {
+    const response = await api.get('/api/penjadwalan-sidang/export', { params, responseType: 'blob' });
+    let filename = 'Export_Sidang.zip';
+    const disposition = response.headers?.['content-disposition'];
+    if (disposition && disposition.includes('filename=')) {
+      const match = disposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+      if (match && match[1]) filename = match[1].replace(/['"]/g, '').trim();
+    }
+    return { blob: response.data, filename };
+  } catch (err) {
+    const data = err.response?.data;
+    if (data instanceof Blob) {
+      try { err.response.data = JSON.parse(await data.text()); } catch { /* bukan JSON */ }
+    }
+    throw err;
+  }
+};
+
 
 // ------------------------------------------- ETC-------------------------------------------
 export const getLecturers = async (params = { limit: 100, sortBy: "name" }) => {
@@ -602,6 +660,9 @@ export const getLecturers = async (params = { limit: 100, sortBy: "name" }) => {
   if (safeParams.sortBy === "a-z") safeParams.sortBy = "name";
   return api.get("/api/dosen", { params: safeParams }).then((r) => r.data?.data ?? r.data);
 };
+
+export const getLecturerById = async (id) =>
+  api.get(`/api/dosen/${id}`).then((r) => r.data?.data ?? r.data);
 
 export const getAllLecturers = async (params = { sortBy: "name" }) => {
   const firstRes = await api.get("/api/dosen", { params: { ...params, limit: 100, page: 1 } });

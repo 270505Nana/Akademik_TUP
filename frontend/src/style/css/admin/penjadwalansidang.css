@@ -577,3 +577,58 @@
   text-decoration: underline;
   color: #A01423;
 }
+
+/* ── Tabel penjadwalan admin: lebar kolom & kolom Aksi tetap terlihat ── */
+.ps-jadwal-admin .ps-table {
+  min-width: 1260px;
+}
+.ps-jadwal-admin .col-no { width: 44px; }
+.ps-jadwal-admin .col-mhs { width: 180px; }
+.ps-jadwal-admin .col-pembimbing { width: 160px; }
+.ps-jadwal-admin .col-penguji { width: 150px; }
+.ps-jadwal-admin .col-tanggal { width: 140px; }
+.ps-jadwal-admin .col-waktu { width: 100px; }
+.ps-jadwal-admin .col-ruang { width: 160px; }
+.ps-jadwal-admin .col-nota { width: 140px; min-width: 0; }
+.ps-jadwal-admin .col-aksi { width: 96px; }
+
+.ps-jadwal-admin .ps-table th,
+.ps-jadwal-admin .ps-table td {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.ps-jadwal-admin .ps-table td {
+  vertical-align: middle;
+}
+
+/* Input tanggal/waktu/ruangan: tinggi seragam */
+.ps-jadwal-admin .ps-inline-input {
+  height: 32px;
+  padding: 4px 8px;
+  font-size: 11px;
+  min-width: 0;
+}
+
+.ps-jadwal-admin select.ps-inline-input {
+  text-overflow: ellipsis;
+}
+
+/* Kolom Aksi menempel di kanan saat digeser */
+.ps-jadwal-admin .ps-table th:last-child,
+.ps-jadwal-admin .ps-table td:last-child {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  box-shadow: -6px 0 8px -6px rgba(15, 23, 42, 0.12);
+}
+.ps-jadwal-admin .ps-table th:last-child { background: #F8FAFC; }
+.ps-jadwal-admin .ps-table td:last-child { background: #FFFFFF; }
+.ps-jadwal-admin .ps-table tbody tr:hover td:last-child { background: #F8FAFC; }
+.ps-jadwal-admin .ps-table tbody tr.is-editing td:last-child { background: #FFF1F2; }
+
+/* Baris memuat / kosong tidak ikut menempel */
+.ps-jadwal-admin .ps-table td[colspan] {
+  position: static;
+  box-shadow: none;
+}

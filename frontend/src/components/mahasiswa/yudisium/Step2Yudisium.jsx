@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect } from "react";
-import { Check, UploadCloud, FileText, AlertTriangle, ChevronRight, Info, Download, X, CheckCircle2, Loader } from "lucide-react";
+import { Check, UploadCloud, FileText, AlertTriangle, ChevronRight, Info, Download, X, CheckCircle2, Loader, Lock } from "lucide-react";
 import { useYudisiumContext } from "../../../context/YudisiumFormContext";
 import { SECTIONS } from "./yudisiumDocument";
 import api, { uploadYudisiumRegistrationFile, downloadFileFromUrl } from "../../../service/api";
@@ -146,6 +146,7 @@ const DocUploadPanel = ({
   isUploading,
   onPreview,
   isEditMode,
+  isFormLocked = false,
   showTemplateBox = true,
   panelAlert,
 }) => {
@@ -168,7 +169,7 @@ const DocUploadPanel = ({
   const handleDrop = (e) => {
     e.preventDefault();
     setIsDragging(false);
-    if (!isReadOnly && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+    if (!isReadOnly && !isFormLocked && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
       onDropFile(activeDoc.id, e.dataTransfer.files[0]);
       e.dataTransfer.clearData();
     }
@@ -268,8 +269,8 @@ const DocUploadPanel = ({
 
             {showTemplateBox && (
               <div style={{ border: "1px solid #E2E8F0", borderRadius: "12px", padding: "1.5rem", marginBottom: "2rem", background: "#fff" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem", flexWrap: "wrap" }}>
-                  <div style={{ flex: 1, minWidth: '200px' }}>
+                <div className="yud-template-box" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem", flexWrap: "wrap" }}>
+                  <div style={{ flex: 1, minWidth: 'min(200px, 100%)' }}>
                     <h4 style={{ fontWeight: 700, marginBottom: "0.5rem", color: "#1E293B", fontSize: "1rem" }}>Dokumen Persyaratan</h4>
                     <p style={{ fontSize: "0.85rem", color: "#64748B", margin: 0, lineHeight: 1.5 }}>Lihat contoh berkas sebagai panduan atau unduh template yang telah tersedia.</p>
                     {templateState.error && (
@@ -278,7 +279,7 @@ const DocUploadPanel = ({
                       </div>
                     )}
                   </div>
-                  <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", flexShrink: 0 }}>
+                  <div className="yud-template-actions" style={{ display: "flex", flexDirection: "column", gap: "0.5rem", flexShrink: 0 }}>
                     <button
                       onClick={handlePreviewTemplate}
                       disabled={templateState.isFetching}
@@ -304,7 +305,17 @@ const DocUploadPanel = ({
               </div>
             )}
 
-            {isReadOnly ? (
+            {isFormLocked ? (
+              // Sudah submit & tanpa izin revisi: dokumen hanya bisa dilihat
+              <div style={{ padding: "12px 16px", background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: "8px", marginBottom: "1.5rem", display: "flex", gap: "10px", alignItems: "center", maxWidth: "600px" }}>
+                <Lock size={18} color="#64748B" style={{ flexShrink: 0 }} />
+                <span style={{ fontSize: "13px", color: "#475569", fontWeight: 600 }}>
+                  {activeDoc.fileUrl || activeDoc.fileName
+                    ? "Pendaftaran sudah dikirim. Dokumen tidak dapat diubah selama proses verifikasi."
+                    : "Pendaftaran sudah dikirim. Dokumen ini tidak diunggah dan tidak dapat ditambahkan selama proses verifikasi."}
+                </span>
+              </div>
+            ) : isReadOnly ? (
               <div style={{ padding: "12px 16px", background: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: "8px", marginBottom: "1.5rem", display: "flex", gap: "10px", alignItems: "center" }}>
                 <CheckCircle2 size={18} color="#16A34A" />
                 <span style={{ fontSize: "13px", color: "#166534", fontWeight: 600 }}>Berkas ini sudah divalidasi dan disetujui. Tidak perlu diunggah ulang.</span>
@@ -313,6 +324,7 @@ const DocUploadPanel = ({
               <>
                 <h4 style={{ fontWeight: 700, marginBottom: "1rem", fontSize: '1rem' }}>Pilih file atau Tarik ke sini</h4>
                 <div
+                  className="yud-dropzone"
                   style={{ padding: "2rem 1rem", border: isDragging ? "2px dashed #c0182a" : "2px dashed #cbd5e1", borderRadius: "10px", textAlign: "center", cursor: "pointer", background: isDragging ? "#fff1f2" : "#f8fafc", transition: "0.2s", maxWidth: "600px" }}
                   onMouseEnter={(e) => { if (!isDragging) e.currentTarget.style.borderColor = "#c0182a" }}
                   onMouseLeave={(e) => { if (!isDragging) e.currentTarget.style.borderColor = "#cbd5e1" }}
@@ -327,7 +339,7 @@ const DocUploadPanel = ({
                   </p>
                   <div style={{ display: 'flex', gap: '6px', justifyContent: 'center' }}>
                     <span style={{ fontSize: '10px', padding: '3px 6px', background: '#E2E8F0', borderRadius: '4px', color: '#475569', fontWeight: 600 }}>PDF/JPG/PNG</span>
-                    <span style={{ fontSize: '10px', padding: '3px 6px', background: '#E2E8F0', borderRadius: '4px', color: '#475569', fontWeight: 600 }}>Max 3MB</span>
+                    <span style={{ fontSize: '10px', padding: '3px 6px', background: '#E2E8F0', borderRadius: '4px', color: '#475569', fontWeight: 600 }}>Max 1MB</span>
                   </div>
                 </div>
               </>
@@ -336,7 +348,7 @@ const DocUploadPanel = ({
             {(activeDoc.fileUrl || activeDoc.fileName || activeDoc.error) && (
               <div style={{ marginTop: "1.5rem", maxWidth: "600px" }}>
                 <h4 style={{ fontWeight: 700, marginBottom: "0.75rem", fontSize: '0.95rem' }}>
-                  {isReadOnly ? "File yang Disetujui" : isRejected && !activeDoc.file ? "File Sebelumnya (Ditolak)" : "File Terpilih"}
+                  {isFormLocked ? "File Terkirim" : isReadOnly ? "File yang Disetujui" : isRejected && !activeDoc.file ? "File Sebelumnya (Ditolak)" : "File Terpilih"}
                 </h4>
 
                 {(!hasLocalUploadError && (activeDoc.fileUrl || activeDoc.fileName)) ? (
@@ -390,7 +402,7 @@ const DocUploadPanel = ({
               </div>
             )}
 
-            {!isReadOnly && activeDoc.status !== "completed" && (
+            {!isReadOnly && !isFormLocked && activeDoc.status !== "completed" && (
               <button
                 className="btn-primary"
                 style={{ marginTop: "1.5rem" }}
@@ -416,7 +428,7 @@ const DocUploadPanel = ({
   );
 };
 
-export default function Step2Yudisium({ registrationId, studentInfo, setFormAlert }) {
+export default function Step2Yudisium({ registrationId, studentInfo, setFormAlert, readOnly = false }) {
   const { state, dispatch } = useYudisiumContext();
   const { data, documents, activeDocIds } = state;
 
@@ -450,8 +462,8 @@ export default function Step2Yudisium({ registrationId, studentInfo, setFormAler
     if (typeof setFormAlert === "function") setFormAlert(null);
     setPanelAlert(null);
 
-    if (file.size > 3 * 1024 * 1024) {
-      dispatch({ type: "SET_DOCUMENT_ERROR", docId: targetId, error: "Ukuran file maksimal 3MB." });
+    if (file.size > 1 * 1024 * 1024) {
+      dispatch({ type: "SET_DOCUMENT_ERROR", docId: targetId, error: "Ukuran file maksimal 1MB." });
       return;
     }
 
@@ -555,17 +567,19 @@ export default function Step2Yudisium({ registrationId, studentInfo, setFormAler
       <PreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />
       <input type="file" ref={fileInputRef} style={{ display: "none" }} onChange={handleFileChange} accept=".pdf,.jpg,.jpeg,.png" />
 
-      <div className="info-banner" style={{ marginBottom: "2rem" }}>
-        <div className="banner-icon-container">
-          <Info color="#d69e2e" size={24} />
+      {!readOnly && (
+        <div className="info-banner" style={{ marginBottom: "2rem" }}>
+          <div className="banner-icon-container">
+            <Info color="#d69e2e" size={24} />
+          </div>
+          <div className="banner-content">
+            <h4>Pemberitahuan Unggah Dokumen</h4>
+            <p>
+              Mahasiswa dapat mengunggah dokumen <strong> secara bertahap.</strong> Pastikan untuk mengeklik tombol “Simpan Dokumen” pada setiap dokumen yang diunggah agar dokumen tersimpan dengan baik.
+            </p>
+          </div>
         </div>
-        <div className="banner-content">
-          <h4>Pemberitahuan Unggah Dokumen</h4>
-          <p>
-            Mahasiswa dapat mengunggah dokumen <strong> secara bertahap.</strong> Pastikan untuk mengeklik tombol “Simpan Dokumen” pada setiap dokumen yang diunggah agar dokumen tersimpan dengan baik.
-          </p>
-        </div>
-      </div>
+      )}
 
       {wajibDocs.length > 0 && (
         <DocUploadPanel
@@ -579,6 +593,7 @@ export default function Step2Yudisium({ registrationId, studentInfo, setFormAler
           isUploading={isUploading}
           onPreview={(doc) => setPreviewDoc(doc)}
           isEditMode={isEditMode}
+          isFormLocked={readOnly}
           showTemplateBox={true}
           panelAlert={panelAlert}
         />
@@ -596,6 +611,7 @@ export default function Step2Yudisium({ registrationId, studentInfo, setFormAler
           isUploading={isUploading}
           onPreview={(doc) => setPreviewDoc(doc)}
           isEditMode={isEditMode}
+          isFormLocked={readOnly}
           showTemplateBox={true}
           panelAlert={panelAlert}
         />
@@ -613,6 +629,7 @@ export default function Step2Yudisium({ registrationId, studentInfo, setFormAler
           isUploading={isUploading}
           onPreview={(doc) => setPreviewDoc(doc)}
           isEditMode={isEditMode}
+          isFormLocked={readOnly}
           showTemplateBox={true}
           panelAlert={panelAlert}
         />
@@ -630,6 +647,7 @@ export default function Step2Yudisium({ registrationId, studentInfo, setFormAler
           isUploading={isUploading}
           onPreview={(doc) => setPreviewDoc(doc)}
           isEditMode={isEditMode}
+          isFormLocked={readOnly}
           showTemplateBox={true}
           panelAlert={panelAlert}
         />
@@ -647,6 +665,7 @@ export default function Step2Yudisium({ registrationId, studentInfo, setFormAler
           isUploading={isUploading}
           onPreview={(doc) => setPreviewDoc(doc)}
           isEditMode={isEditMode}
+          isFormLocked={readOnly}
           showTemplateBox={true}
           panelAlert={panelAlert}
         />

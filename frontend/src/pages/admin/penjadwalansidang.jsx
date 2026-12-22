@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { 
   Search, Filter, Lock, Unlock, Menu,
   ChevronLeft, ChevronRight, Save, AlertTriangle, RotateCcw, Settings,
-  Upload, FileText, Paperclip, Eye, Edit
+  Upload, FileText, Paperclip, Eye, Edit, Download, Send, EyeOff, Calendar
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import SidebarAdmin from '../../components/sidebar/SidebarAdmin';
@@ -17,58 +17,162 @@ import {
   setJadwalSidangAdmin, 
   setJadwalSidangBatchAdmin,
   toggleLockJadwalAdmin,
-  uploadNotaDinas
+  uploadNotaDinas,
+  exportJadwalSidangAdmin,
+  getSidangPeriods,
+  togglePublishJadwalPeriode
 } from '../../service/api';
 import NotaDinasModal from '../../components/common/NotaDinasModal';
+import UploadNotaDinasModal from '../../components/admin/sidang/UploadNotaDinasModal';
+import { getMahasiswaList, getNotaDinasEntries, buildNotaDinasTarget } from '../../utils/penjadwalanMahasiswa';
 
-const MAX_NOTA_SIZE = 5 * 1024 * 1024;
+const MAX_NOTA_SIZE = 1 * 1024 * 1024; // 1 MB (sama dengan BE)
 
-const NotaDinasCell = ({ item, uploadingId, onUpload, onView }) => {
-  const fileInputRef = useRef(null);
-  const isUploading = uploadingId === item.id;
+// Periode yang ditampilkan list (sama dengan BE): aktif -> mendatang terdekat -> belum berakhir
+const pickPelaksanaanPeriod = (raw) => {
+  const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.data) ? raw.data : []);
+  const pelaksanaan = list.map(p => p?.pelaksanaan).filter(Boolean);
+  if (pelaksanaan.length === 0) return null;
+  const now = new Date();
+  const time = (v) => (v ? new Date(v).getTime() : 0);
 
+  const active = pelaksanaan
+    .filter(p => p.isOpen === true)
+    .sort((a, b) => time(b.updatedAt) - time(a.updatedAt))[0];
+  if (active) return active;
+
+  const byStartAsc = (a, b) => time(a.startDate) - time(b.startDate);
+  const upcoming = pelaksanaan.filter(p => p.startDate && new Date(p.startDate) >= now).sort(byStartAsc)[0];
+  if (upcoming) return upcoming;
+
+  return pelaksanaan.filter(p => p.endDate && new Date(p.endDate) >= now).sort(byStartAsc)[0] || null;
+};
+
+// Periode untuk simpan jadwal (sama dengan BE): pelaksanaan isOpen terbaru
+const pickJadwalPeriod = (raw) => {
+  const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.data) ? raw.data : []);
+  const time = (v) => (v ? new Date(v).getTime() : 0);
+  return list
+    .map(p => p?.pelaksanaan)
+    .filter(p => p && p.isOpen === true)
+    .sort((a, b) => time(b.updatedAt) - time(a.updatedAt))[0] || null;
+};
+
+// Rentang periode (sama dengan BE): endDate 00:00Z berlaku sampai akhir hari
+const getPeriodRange = (period) => {
+  if (!period?.startDate || !period?.endDate) return null;
+  const start = new Date(period.startDate);
+  const end = new Date(period.endDate);
+  if (isNaN(start.getTime()) || isNaN(end.getTime())) return null;
+  if (end.getUTCHours() === 0 && end.getUTCMinutes() === 0 && end.getUTCSeconds() === 0 && end.getUTCMilliseconds() === 0) {
+    end.setUTCHours(23, 59, 59, 999);
+  }
+  return { start, end };
+};
+
+const isTglInPeriod = (isoString, period) => {
+  const range = getPeriodRange(period);
+  if (!range || !isoString) return true; // tidak bisa dicek di FE -> serahkan ke BE
+  const tgl = new Date(isoString);
+  return tgl >= range.start && tgl <= range.end;
+};
+
+// Format YYYY-MM-DD untuk min/max input date
+const toDateInputValue = (d) => {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
+const fmtTglPeriode = (d) => d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+
+const buildPeriodRangeMessage = (period) => {
+  const range = getPeriodRange(period);
+  if (!range) return null;
+  const name = [period.name, period.period].filter(Boolean).join(' ');
+  return `Tanggal sidang harus berada dalam rentang periode pelaksanaan "${name}": ${fmtTglPeriode(range.start)} – ${fmtTglPeriode(range.end)}.`;
+};
+
+// 1 anggota = 1 nota dinas (Capstone: aksi per anggota)
+const NotaDinasCell = ({ item, uploadingId, onOpenUpload, onView }) => {
   if (!item.isLocked) {
     return <span className="nd-hint">Kunci jadwal terlebih dahulu</span>;
   }
 
-  if (item.notaDinasUrl) {
-    return (
-      <div className="nd-cell">
-        <button 
-          className="nd-btn-link-pdf" 
-          onClick={() => onView(item)} 
-          title="Lihat PDF Nota Dinas"
-        >
-          <Eye size={13} /> Lihat PDF
-        </button>
-      </div>
-    );
+  const entries = getNotaDinasEntries(item);
+  if (entries.length === 0) {
+    return <span className="nd-hint">Data mahasiswa tidak tersedia</span>;
   }
+  const isGroup = entries.length > 1;
 
   return (
-    <div className="nd-cell">
-      <button
-        className="nd-btn nd-btn--primary"
-        onClick={() => { if (fileInputRef.current) fileInputRef.current.click(); }}
-        disabled={isUploading}
-        title="Unggah Nota Dinas"
-      >
-        {isUploading ? 'Mengunggah...' : <><Upload size={13} /> Unggah</>}
-      </button>
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="application/pdf,.pdf"
-        hidden
-        onChange={(e) => { const f = e.target.files[0]; if (f) onUpload(item, f); e.target.value = ''; }}
-      />
+    <div style={{ display: 'flex', flexDirection: 'column', gap: isGroup ? 6 : 0 }}>
+      {entries.map((entry) => {
+        const target = buildNotaDinasTarget(item, entry, entries.length);
+        const isUploading = Boolean(entry.registrationId) && uploadingId === entry.registrationId;
+
+        let content;
+        if (!entry.registrationId) {
+          content = <span className="nd-hint">ID pendaftaran tidak tersedia</span>;
+        } else if (entry.notaDinasUrl) {
+          content = (
+            <>
+              <button
+                className="nd-btn-link-pdf"
+                onClick={() => onView(target)}
+                title="Lihat PDF Nota Dinas"
+              >
+                <Eye size={13} /> Lihat PDF
+              </button>
+              {isGroup && (
+                <button
+                  className="nd-btn-link-pdf"
+                  onClick={() => onOpenUpload(target, true)}
+                  disabled={isUploading}
+                  title="Ganti Nota Dinas anggota ini"
+                  style={{ color: '#475569' }}
+                >
+                  <Edit size={13} /> {isUploading ? 'Mengunggah...' : 'Ganti'}
+                </button>
+              )}
+            </>
+          );
+        } else {
+          content = (
+            <button
+              className="nd-btn nd-btn--primary"
+              onClick={() => onOpenUpload(target, false)}
+              disabled={isUploading}
+              title="Unggah Nota Dinas"
+            >
+              {isUploading ? 'Mengunggah...' : <><Upload size={13} /> Unggah</>}
+            </button>
+          );
+        }
+
+        return (
+          <div
+            key={entry.registrationId || `idx-${entry.index}`}
+            style={isGroup ? { paddingBottom: 6, borderBottom: entry.index < entries.length - 1 ? '1px dashed #E2E8F0' : 'none' } : undefined}
+          >
+            {isGroup && (
+              <span style={{ display: 'block', fontSize: 10, fontWeight: 600, color: '#64748B', marginBottom: 2 }}>
+                {entry.member?.nim || `Anggota ${entry.index + 1}`}
+              </span>
+            )}
+            <div className="nd-cell">{content}</div>
+          </div>
+        );
+      })}
     </div>
   );
 };
 
-const AksiCell = ({ item, isEdited, isLocked, isUploading, onSave, onCancel, onToggleLock, onUpload }) => {
-  const editFileInputRef = useRef(null);
-  const canEditNota = item.isLocked && !!item.notaDinasUrl;
+const AksiCell = ({ item, isEdited, isLocked, isUploading, onSave, onCancel, onToggleLock, onOpenUpload }) => {
+  // Capstone: ganti nota dinas per anggota
+  const notaEntries = getNotaDinasEntries(item);
+  const isGroup = notaEntries.length > 1;
+  const singleEntry = !isGroup ? notaEntries[0] : null;
+  const canEditNota = item.isLocked && !!singleEntry?.registrationId && !!singleEntry?.notaDinasUrl;
 
   if (isEdited) {
     return (
@@ -86,27 +190,18 @@ const AksiCell = ({ item, isEdited, isLocked, isUploading, onSave, onCancel, onT
   return (
     <div className="ps-action-buttons">
       <button
-        onClick={() => {
-          if (editFileInputRef.current) editFileInputRef.current.click();
-        }}
+        onClick={() => canEditNota && onOpenUpload(buildNotaDinasTarget(item, singleEntry), true)}
         disabled={!canEditNota || isUploading}
         className={`ps-btn-edit ${canEditNota ? 'active' : 'disabled'}`}
-        title={canEditNota ? "Ganti Nota Dinas" : "Kunci jadwal dan unggah nota dinas terlebih dahulu untuk mengganti"}
+        title={
+          isGroup
+            ? "Capstone: ganti nota dinas per anggota di kolom Nota Dinas"
+            : canEditNota ? "Ganti Nota Dinas" : "Kunci jadwal dan unggah nota dinas terlebih dahulu untuk mengganti"
+        }
       >
         <Edit size={14} />
       </button>
-      <input
-        ref={editFileInputRef}
-        type="file"
-        accept="application/pdf,.pdf"
-        hidden
-        onChange={(e) => {
-          const f = e.target.files[0];
-          if (f) onUpload(item, f);
-          e.target.value = '';
-        }}
-      />
-      <button 
+      <button
         onClick={() => onToggleLock(item)}
         disabled={!item.isLocked && item.statusPenjadwalan !== 'Siap Sidang'} 
         className={`ps-btn-lock ${isLocked ? 'locked' : 'unlocked'}`}
@@ -141,6 +236,12 @@ export default function PenjadwalanSidang() {
   const [isRuanganModalOpen, setIsRuanganModalOpen] = useState(false);
   const [uploadingId, setUploadingId] = useState(null);
   const [notaDinasPreview, setNotaDinasPreview] = useState(null);
+  const [notaUploadTarget, setNotaUploadTarget] = useState(null); // { item, isReplace }
+  const [isExporting, setIsExporting] = useState(false);
+  const [activePeriod, setActivePeriod] = useState(null);
+  // Periode untuk validasi tanggal saat simpan jadwal
+  const [jadwalPeriod, setJadwalPeriod] = useState(null);
+  const [isPublishing, setIsPublishing] = useState(false);
 
   const showAlert = (type, title, message) => {
     setAlert({ show: true, type, title, message });
@@ -180,6 +281,31 @@ export default function PenjadwalanSidang() {
     fetchDropdownData();
   }, []);
 
+  const fetchActivePeriod = async () => {
+    try {
+      const res = await getSidangPeriods({ category: 'pelaksanaan' });
+      setActivePeriod(pickPelaksanaanPeriod(res));
+      setJadwalPeriod(pickJadwalPeriod(res));
+    } catch (error) {
+      console.error(error);
+      setActivePeriod(null);
+      setJadwalPeriod(null);
+    }
+  };
+
+  // Batas kalender input tanggal
+  const jadwalRange = getPeriodRange(jadwalPeriod);
+  const minTanggal = jadwalRange ? toDateInputValue(jadwalRange.start) : undefined;
+  const maxTanggal = jadwalRange ? toDateInputValue(jadwalRange.end) : undefined;
+
+  // Pesan error BE, atau fallback
+  const getSaveErrorMessage = (error, fallback) =>
+    error?.response?.data?.message || fallback;
+
+  useEffect(() => {
+    fetchActivePeriod();
+  }, []);
+
   const fetchData = async (page = 1) => {
     setLoading(true);
     try {
@@ -200,14 +326,18 @@ export default function PenjadwalanSidang() {
 
   useEffect(() => { fetchData(1); }, []);
 
+  // Muat ulang saat filter berubah (render pertama dilewati, data awal sudah dimuat)
+  const isFirstFilterRun = useRef(true);
   useEffect(() => {
-    if (searchDebounced !== '' || selectedProgramStudi !== '') {
-      if (Object.keys(drafts).length > 0) {
-        showAlert('warning', 'Aksi Dicegah', 'Data penjadwalan sidang belum tersimpan, silakan simpan terlebih dahulu!');
-        return;
-      }
-      fetchData(1);
+    if (isFirstFilterRun.current) {
+      isFirstFilterRun.current = false;
+      return;
     }
+    if (Object.keys(drafts).length > 0) {
+      showAlert('warning', 'Aksi Dicegah', 'Data penjadwalan sidang belum tersimpan, silakan simpan terlebih dahulu!');
+      return;
+    }
+    fetchData(1);
   }, [searchDebounced, selectedProgramStudi]);
 
   const handleCloseRuanganModal = () => {
@@ -254,13 +384,19 @@ export default function PenjadwalanSidang() {
       return;
     }
 
+    const tglSidangISO = getISO(tgl, wkt);
+    if (!isTglInPeriod(tglSidangISO, jadwalPeriod)) {
+      showAlert('error', 'Tanggal Di Luar Periode', buildPeriodRangeMessage(jadwalPeriod));
+      return;
+    }
+
     try {
-      await setJadwalSidangAdmin(id, { tglSidang: getISO(tgl, wkt), ruanganSidangId: ruangId });
+      await setJadwalSidangAdmin(id, { tglSidang: tglSidangISO, ruanganSidangId: ruangId });
       showAlert('success', 'Tersimpan', 'Jadwal sidang berhasil disimpan.');
       handleCancelRow(id);
       fetchData(pagination.page);
     } catch (error) {
-      showAlert('error', 'Gagal', 'Terjadi kesalahan saat menyimpan jadwal.');
+      showAlert('error', 'Gagal', getSaveErrorMessage(error, 'Terjadi kesalahan saat menyimpan jadwal.'));
     }
   };
 
@@ -282,13 +418,19 @@ export default function PenjadwalanSidang() {
       return;
     }
 
+    const outOfRange = payload.filter(p => !isTglInPeriod(p.tglSidang, jadwalPeriod)).length;
+    if (outOfRange > 0) {
+      showAlert('error', 'Tanggal Di Luar Periode', `${outOfRange} baris memiliki tanggal di luar periode. ${buildPeriodRangeMessage(jadwalPeriod)}`);
+      return;
+    }
+
     try {
       await setJadwalSidangBatchAdmin(payload);
       showAlert('success', 'Berhasil', `${payload.length} jadwal berhasil disimpan massal.`);
       setDrafts({});
       fetchData(pagination.page);
     } catch (error) {
-      showAlert('error', 'Gagal', 'Terjadi kesalahan saat menyimpan data massal.');
+      showAlert('error', 'Gagal', getSaveErrorMessage(error, 'Terjadi kesalahan saat menyimpan data massal.'));
     }
   };
 
@@ -315,8 +457,9 @@ export default function PenjadwalanSidang() {
   };
 
   const handleToggleLockNota = async (item) => {
-    if (item.isLocked && item.notaDinasUrl) {
-      const ok = window.confirm('Membuka kunci akan menghapus nota dinas yang sudah diunggah. Lanjutkan?');
+    const adaNota = item.notaDinasUrl || getNotaDinasEntries(item).some(e => e.notaDinasUrl);
+    if (item.isLocked && adaNota) {
+      const ok = window.confirm('Membuka kunci akan menghapus nota dinas yang sudah diunggah (seluruh anggota kelompok). Lanjutkan?');
       if (!ok) return;
     }
     try {
@@ -328,30 +471,117 @@ export default function PenjadwalanSidang() {
     }
   };
 
-  const handleUploadNota = async (item, file) => {
+  // Perbarui nota dinas satu anggota saja (respons upload hanya berisi anggota tsb)
+  const patchNotaAnggota = (rowId, registrationId, notaDinasUrl) => {
+    setData(prev => prev.map(row => {
+      if (row.id !== rowId) return row;
+      const mahasiswa = getMahasiswaList(row).map(m =>
+        m.sidangRegistrationId === registrationId ? { ...m, notaDinasUrl } : m
+      );
+      return {
+        ...row,
+        mahasiswa,
+        ...(row.id === registrationId ? { notaDinasUrl } : {}),
+      };
+    }));
+  };
+
+  const handleUploadNota = async (target, file) => {
     const isValidType = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
     if (!isValidType) {
       showAlert('error', 'Format Tidak Valid', 'Hanya file PDF yang diizinkan.');
-      return;
+      return false;
     }
     if (file.size > MAX_NOTA_SIZE) {
-      showAlert('error', 'File Terlalu Besar', 'Ukuran file maksimal 5 MB.');
-      return;
+      showAlert('error', 'File Terlalu Besar', 'Ukuran file maksimal 1 MB. Silakan kompres file terlebih dahulu.');
+      return false;
     }
-    setUploadingId(item.id);
+    if (!target?.id) {
+      showAlert('error', 'Gagal', 'ID pendaftaran mahasiswa tidak ditemukan.');
+      return false;
+    }
+    setUploadingId(target.id);
     try {
-      const res = await uploadNotaDinas(item.id, file);
-      patchRow(res.data);
+      const res = await uploadNotaDinas(target.id, file);
+      const newUrl = res?.data?.notaDinasUrl ?? null;
+      if (newUrl) {
+        patchNotaAnggota(target.rowId ?? target.id, target.id, newUrl);
+      } else {
+        fetchData(pagination.page);
+      }
       showAlert('success', 'Berhasil', 'Nota dinas berhasil diunggah.');
+      return true;
     } catch (error) {
       showAlert('error', 'Gagal', error.response?.data?.message || 'Gagal mengunggah nota dinas.');
+      return false;
     } finally {
       setUploadingId(null);
     }
   };
 
+  const handleOpenUploadNota = (item, isReplace = false) => {
+    setNotaUploadTarget({ item, isReplace });
+  };
+
+  const handleSubmitUploadNota = async (file) => {
+    if (!notaUploadTarget) return;
+    const ok = await handleUploadNota(notaUploadTarget.item, file);
+    if (ok) setNotaUploadTarget(null);
+  };
+
   const handleViewNota = (item) => {
     setNotaDinasPreview(item);
+  };
+
+  const handleExportJadwal = async () => {
+    setIsExporting(true);
+    try {
+      const { blob, filename } = await exportJadwalSidangAdmin();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      showAlert('success', 'Berhasil', 'Data penjadwalan sidang berhasil diexport.');
+    } catch (error) {
+      showAlert('error', 'Gagal Export', error.response?.data?.message || 'Terjadi kesalahan saat export data.');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleTogglePublish = async () => {
+    if (!activePeriod?.id) return;
+    if (Object.keys(drafts).length > 0) {
+      showAlert('warning', 'Aksi Dicegah', 'Data penjadwalan sidang belum tersimpan, silakan simpan terlebih dahulu!');
+      return;
+    }
+    const periodLabel = [activePeriod.name, activePeriod.period].filter(Boolean).join(' ');
+    const ok = window.confirm(
+      activePeriod.isPublished
+        ? `Batalkan publikasi jadwal sidang periode ${periodLabel}? Jadwal tidak lagi dipublikasikan ke mahasiswa dan kunci jadwal kembali mengikuti status per baris.`
+        : `Publikasikan jadwal sidang periode ${periodLabel} ke mahasiswa? Seluruh jadwal pada periode ini akan terkunci.`
+    );
+    if (!ok) return;
+
+    setIsPublishing(true);
+    try {
+      const res = await togglePublishJadwalPeriode(activePeriod.id);
+      const updated = res?.data;
+      setActivePeriod(prev => ({
+        ...prev,
+        isPublished: typeof updated?.isPublished === 'boolean' ? updated.isPublished : !prev.isPublished,
+      }));
+      showAlert('success', 'Berhasil', res?.message || 'Status publikasi jadwal berhasil diubah.');
+      fetchData(pagination.page);
+    } catch (error) {
+      showAlert('error', 'Gagal', error.response?.data?.message || 'Gagal mengubah status publikasi jadwal.');
+    } finally {
+      setIsPublishing(false);
+    }
   };
 
   const draftCount = Object.keys(drafts).length;
@@ -372,16 +602,88 @@ export default function PenjadwalanSidang() {
           <div className="ps-content-container">
             
             {/* BAGIAN HEADER HALAMAN */}
-            <div className="ps-header-info" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <p className="ps-subtitle">Tentukan dosen penguji, tanggal, dan ruangan sesi sidang mahasiswa secara massal maupun individu.</p>
-              
-              {/* TOMBOL PANGGIL MODAL KELOLA RUANGAN */}
-              <button 
-                onClick={() => setIsRuanganModalOpen(true)}
-                style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', background: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '12px', fontWeight: 600, color: '#334155', cursor: 'pointer' }}
-              >
-                <Settings size={14} /> Kelola Ruangan
-              </button>
+            <div className="ps-header-info" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+              <p className="ps-subtitle" style={{ flex: '1 1 320px' }}>Tentukan dosen penguji, tanggal, dan ruangan sesi sidang mahasiswa secara massal maupun individu.</p>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, flexWrap: 'wrap' }}>
+                {/* TOMBOL EXPORT (zip: jadwal sidang + data user) */}
+                <button
+                  onClick={handleExportJadwal}
+                  disabled={isExporting}
+                  title="Export jadwal sidang beserta data mahasiswa & dosen periode pelaksanaan aktif (ZIP)"
+                  style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', background: isExporting ? '#94A3B8' : '#16A34A', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 600, color: '#FFFFFF', cursor: isExporting ? 'not-allowed' : 'pointer' }}
+                >
+                  <Download size={14} /> {isExporting ? 'Mengexport...' : 'Export Data'}
+                </button>
+
+                {/* TOMBOL PANGGIL MODAL KELOLA RUANGAN */}
+                <button
+                  onClick={() => setIsRuanganModalOpen(true)}
+                  style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', background: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '12px', fontWeight: 600, color: '#334155', cursor: 'pointer' }}
+                >
+                  <Settings size={14} /> Kelola Ruangan
+                </button>
+              </div>
+            </div>
+
+            {/* PANEL PUBLIKASI JADWAL PER PERIODE PELAKSANAAN */}
+            <div
+              className="ps-card-main"
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', padding: '14px 16px', marginBottom: '16px', overflow: 'visible' }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: '1 1 320px' }}>
+                <div style={{ width: 36, height: 36, borderRadius: 8, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: activePeriod?.isPublished ? '#F0FDF4' : '#FEF2F2' }}>
+                  <Calendar size={18} color={activePeriod?.isPublished ? '#16A34A' : '#C0182A'} />
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '10.5px', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                    Periode Pelaksanaan Sidang
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: 2 }}>
+                    <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#1E293B' }}>
+                      {activePeriod ? [activePeriod.name, activePeriod.period].filter(Boolean).join(' ') : 'Tidak ada periode aktif/mendatang'}
+                    </span>
+                    {activePeriod && (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', padding: '2px 8px', borderRadius: 9999, fontSize: '10.5px', fontWeight: 700, background: activePeriod.isPublished ? '#DCFCE7' : '#F1F5F9', border: `1px solid ${activePeriod.isPublished ? '#BBF7D0' : '#E2E8F0'}`, color: activePeriod.isPublished ? '#166534' : '#475569' }}>
+                        {activePeriod.isPublished ? 'Dipublikasikan' : 'Belum Dipublikasikan'}
+                      </span>
+                    )}
+                  </div>
+                  <p style={{ fontSize: '11.5px', color: '#64748B', margin: '3px 0 0' }}>
+                    {!activePeriod
+                      ? 'Publikasi jadwal tersedia setelah ada periode pelaksanaan sidang.'
+                      : activePeriod.isPublished
+                        ? 'Jadwal sudah dapat dilihat mahasiswa dan seluruh jadwal pada periode ini terkunci.'
+                        : 'Jadwal belum dapat dilihat mahasiswa. Publikasikan setelah seluruh jadwal lengkap.'}
+                  </p>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                <button
+                  onClick={handleTogglePublish}
+                  disabled={!activePeriod || isPublishing}
+                  title={
+                    !activePeriod
+                      ? 'Tidak ada periode pelaksanaan sidang aktif/mendatang'
+                      : activePeriod.isPublished
+                        ? 'Batalkan publikasi jadwal sidang periode ini'
+                        : 'Publikasikan jadwal sidang periode ini ke mahasiswa (seluruh jadwal akan terkunci)'
+                  }
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', borderRadius: '6px', fontSize: '12px', fontWeight: 600,
+                    cursor: !activePeriod || isPublishing ? 'not-allowed' : 'pointer',
+                    ...(!activePeriod || isPublishing
+                      ? { background: '#94A3B8', border: 'none', color: '#FFFFFF' }
+                      : activePeriod.isPublished
+                        ? { background: '#FFFFFF', border: '1px solid #C0182A', color: '#C0182A' }
+                        : { background: '#C0182A', border: 'none', color: '#FFFFFF' }),
+                  }}
+                >
+                  {activePeriod?.isPublished ? <EyeOff size={14} /> : <Send size={14} />}
+                  {isPublishing ? 'Memproses...' : activePeriod?.isPublished ? 'Batalkan Publikasi' : 'Publish Jadwal'}
+                </button>
+              </div>
             </div>
 
             <section className="ps-card-main">
@@ -424,7 +726,7 @@ export default function PenjadwalanSidang() {
                 <div className="ps-table-divider" />
                 
                 {/* TABEL */}
-                <div className="ps-table-wrap">
+                <div className="ps-table-wrap ps-jadwal-admin">
                   <table className="ps-table">
                     <thead>
                       <tr>
@@ -464,8 +766,24 @@ export default function PenjadwalanSidang() {
                               <td className="ps-text-center">{((pagination.page - 1) * pagination.limit) + idx + 1}</td>
                               
                               <td>
-                                <p className="ps-mhs-name">{item.mahasiswa?.name}</p>
-                                <p className="ps-mhs-nim">{item.mahasiswa?.nim}</p>
+                                {(() => {
+                                  const members = getMahasiswaList(item);
+                                  return (
+                                    <>
+                                      {members.length > 1 && (
+                                        <span style={{ display: 'inline-block', fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 9999, background: '#EFF6FF', border: '1px solid #BFDBFE', color: '#1D4ED8', marginBottom: 4 }}>
+                                          Capstone · {members.length} mahasiswa
+                                        </span>
+                                      )}
+                                      {members.map((mhs, i) => (
+                                        <div key={mhs.nim || i} style={i > 0 ? { marginTop: 6 } : undefined}>
+                                          <p className="ps-mhs-name">{mhs.name}</p>
+                                          <p className="ps-mhs-nim">{mhs.nim}</p>
+                                        </div>
+                                      ))}
+                                    </>
+                                  );
+                                })()}
                               </td>
                               
                               <td>
@@ -489,8 +807,11 @@ export default function PenjadwalanSidang() {
                               
                               <td>
                                 <input 
-                                  type="date" 
+                                  type="date"
                                   value={valTanggal}
+                                  min={minTanggal}
+                                  max={maxTanggal}
+                                  title={buildPeriodRangeMessage(jadwalPeriod) || undefined}
                                   onChange={(e) => handleDraftChange(item.id, 'tanggal', e.target.value)}
                                   disabled={isInputDisabled}
                                   className="ps-inline-input"
@@ -523,7 +844,7 @@ export default function PenjadwalanSidang() {
                                 <NotaDinasCell
                                   item={item}
                                   uploadingId={uploadingId}
-                                  onUpload={handleUploadNota}
+                                  onOpenUpload={handleOpenUploadNota}
                                   onView={handleViewNota}
                                 />
                               </td>
@@ -537,7 +858,7 @@ export default function PenjadwalanSidang() {
                                   onSave={handleSaveRow}
                                   onCancel={handleCancelRow}
                                   onToggleLock={handleToggleLockNota}
-                                  onUpload={handleUploadNota}
+                                  onOpenUpload={handleOpenUploadNota}
                                 />
                               </td>
                             </tr>
@@ -568,6 +889,16 @@ export default function PenjadwalanSidang() {
         isOpen={isRuanganModalOpen} 
         onClose={handleCloseRuanganModal} 
       />
+
+      {notaUploadTarget && (
+        <UploadNotaDinasModal
+          item={notaUploadTarget.item}
+          isReplace={notaUploadTarget.isReplace}
+          isUploading={uploadingId === notaUploadTarget.item.id}
+          onClose={() => setNotaUploadTarget(null)}
+          onSubmit={handleSubmitUploadNota}
+        />
+      )}
 
       {notaDinasPreview && (
         <NotaDinasModal

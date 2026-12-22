@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect } from "react";
-import { User, Hash, BookOpen, Phone, Info, Mail, Search, ChevronDown, CheckCircle2, X, Calendar, FileText } from "lucide-react";
+import { User, Hash, BookOpen, Phone, Info, Mail, Search, CheckCircle2, X, Calendar, FileText } from "lucide-react";
 import { useYudisiumContext } from "../../../context/YudisiumFormContext";
+import { DropdownChevron, NativeSelectField } from "../../common/DropdownField";
+import { getDropdownTriggerStyle } from "../../../utils/dropdownStyle";
 
 const SearchableSelect = ({ value, onChange, options, placeholder, disabled }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -56,31 +58,21 @@ const SearchableSelect = ({ value, onChange, options, placeholder, disabled }) =
 
   return (
     <div ref={wrapperRef} style={{ position: "relative" }}>
-      <div
+      {/* Tanpa class form-input agar kursor tidak not-allowed karena aturan :read-only */}
+      <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        className="form-input"
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          cursor: "pointer",
-          background: isOpen ? "#fff" : "#F4F4F5",
-          padding: "10px 14px",
-          minHeight: "42px",
-          border: isOpen ? "1px solid #C0182A" : isHovered ? "1px solid #C0182A" : "1px solid #E4E4E7",
-          borderRadius: "8px",
-          boxShadow: isOpen ? "0 0 0 3px rgba(192, 24, 42, 0.08)" : "none",
-          transition: "background 0.15s, border-color 0.15s, box-shadow 0.15s",
-          boxSizing: "border-box"
-        }}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        style={getDropdownTriggerStyle({ hovered: isHovered, open: isOpen })}
       >
-        <span style={{ color: displayValue ? "#1E293B" : "#71717A", fontSize: "0.95rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        <span style={{ flex: 1, minWidth: 0, color: displayValue ? "#1E293B" : "#71717A", fontSize: "0.95rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
           {displayValue || placeholder}
         </span>
-        <ChevronDown size={16} color="#71717A" style={{ transform: isOpen ? "rotate(180deg)" : "none", transition: "0.2s", flexShrink: 0, marginLeft: "8px" }} />
-      </div>
+        <DropdownChevron open={isOpen} />
+      </button>
 
       {isOpen && (
         <div style={{
@@ -213,11 +205,14 @@ export default function Step1Yudisium({
     label: `${d.kodeDosen} - ${d.name || d.nama}`
   }));
 
+  // readOnly: sudah submit & bukan masa revisi -> semua isian dikunci
   const handleChange = (field, value) => {
+    if (readOnly) return;
     dispatch({ type: "UPDATE_FIELD", field, value });
   };
 
   const handleSkemaCumlaudeChange = (val) => {
+    if (readOnly) return;
     let current = [...(data.skemaCumlaude || [])];
     if (current.includes(val)) {
       current = current.filter(item => item !== val);
@@ -420,7 +415,7 @@ export default function Step1Yudisium({
           <h3>Data Mahasiswa</h3>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+        <div className="yud-info-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
           <InfoCard label="Nama Lengkap" icon={User} value={studentInfo.nama} />
           <InfoCard label="NIM" icon={Hash} value={studentInfo.nim} />
           <InfoCard label="Program Studi" icon={BookOpen} value={studentInfo.prodi} />
@@ -435,27 +430,70 @@ export default function Step1Yudisium({
         </div>
 
         <div className="form-grid">
-          <div className="form-group">
-            <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
-              <label className="form-label" style={{ margin: 0 }}>Program <span style={{ color: "red" }}>*</span></label>
-              <span style={{ fontSize: 12, color: "#94A3B8", fontStyle: "italic" }}>
-                Alih jenjang hanya untuk yang ekstensi D3 ke S1 TT
-              </span>
-            </div>
-            <select className="form-select" value={data.program} onChange={(e) => handleChange("program", e.target.value)}>
+          {/* Baris Program | IPK | Score TAK */}
+          <div
+            className="yud-field-row"
+            style={{
+              gridColumn: "1 / -1",
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(min(220px, 100%), 1fr))",
+              gap: "16px 20px",
+              alignItems: "start",
+            }}
+          >
+          <div className="form-group" style={{ margin: 0 }}>
+            <label className="form-label" style={{ margin: 0 }}>Program <span style={{ color: "red" }}>*</span></label>
+            <NativeSelectField
+              value={data.program}
+              isPlaceholder={!data.program}
+              disabled={readOnly}
+              onChange={(e) => handleChange("program", e.target.value)}
+            >
               <option value="">-- Pilih Program --</option>
-              <option value="Reguler">Reguler</option>
-              <option value="Alih Jenjang">Alih Jenjang</option>
-            </select>
+              <option value="Reguler" style={{ color: "#1E293B" }}>Reguler</option>
+              <option value="Alih Jenjang" style={{ color: "#1E293B" }}>Alih Jenjang</option>
+            </NativeSelectField>
+            <span style={{ display: "block", fontSize: 12, color: "#94A3B8", fontStyle: "italic", marginTop: 6, lineHeight: 1.4 }}>
+              Alih jenjang hanya untuk yang ekstensi D3 ke S1 TT
+            </span>
           </div>
 
-          <div className="form-group">
-            <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
-              <label className="form-label" style={{ margin: 0 }}>Score TAK terbaru <span style={{ color: "red" }}>*</span></label>
-              <span style={{ fontSize: 12, color: "#94A3B8", fontStyle: "italic" }}>
-                Poin minimum untuk TAK Mahasiswa Reguler: 60, Alih Jenjang: 25
-              </span>
-            </div>
+          <div className="form-group" style={{ margin: 0 }}>
+            <label className="form-label" style={{ margin: 0 }}>IPK <span style={{ color: "red" }}>*</span></label>
+            <input
+              type="number"
+              min="0"
+              max="4"
+              step="0.01"
+              className="form-input"
+              style={{
+                borderColor: data.ipk !== "" && data.ipk !== undefined && (Number(data.ipk) < 0 || Number(data.ipk) > 4)
+                  ? "#ef4444" : ""
+              }}
+              placeholder="Contoh: 3.75"
+              readOnly={readOnly}
+              value={data.ipk ?? ""}
+              onKeyDown={(e) => {
+                if (e.key === '-' || e.key === 'e' || e.key === 'E' || e.key === '+') e.preventDefault();
+              }}
+              onChange={(e) => {
+                const val = e.target.value;
+                // Maksimal 2 angka di belakang koma
+                if (val === "" || /^\d{0,1}(\.\d{0,2})?$/.test(val)) handleChange("ipk", val);
+              }}
+            />
+            <span style={{ display: "block", fontSize: 12, color: "#94A3B8", fontStyle: "italic", marginTop: 6, lineHeight: 1.4 }}>
+              Isi sesuai IPK terakhir pada igracias (skala 0.00 - 4.00)
+            </span>
+            {data.ipk !== "" && data.ipk !== undefined && Number(data.ipk) > 4 && (
+              <p style={{ fontSize: "12px", color: "#ef4444", marginTop: "6px", fontWeight: "500" }}>
+                ⚠️ IPK maksimal 4.00.
+              </p>
+            )}
+          </div>
+
+          <div className="form-group" style={{ margin: 0 }}>
+            <label className="form-label" style={{ margin: 0 }}>Score TAK terbaru <span style={{ color: "red" }}>*</span></label>
             <input
               type="number"
               min="0"
@@ -466,6 +504,7 @@ export default function Step1Yudisium({
                   ? "#ef4444" : ""
               }}
               placeholder="Contoh: 60"
+              readOnly={readOnly}
               value={data.tak}
               onKeyDown={(e) => {
                 if (e.key === '-' || e.key === 'e') e.preventDefault();
@@ -475,6 +514,9 @@ export default function Step1Yudisium({
                 if (val === "" || Number(val) >= 0) handleChange("tak", val);
               }}
             />
+            <span style={{ display: "block", fontSize: 12, color: "#94A3B8", fontStyle: "italic", marginTop: 6, lineHeight: 1.4 }}>
+              Poin minimum untuk TAK Mahasiswa Reguler: 60, Alih Jenjang: 25
+            </span>
             {data.program === "Reguler" && data.tak !== "" && Number(data.tak) < 60 && (
               <p style={{ fontSize: "12px", color: "#ef4444", marginTop: "6px", fontWeight: "500" }}>
                 ⚠️ Nilai TAK untuk program Reguler minimal 60.
@@ -486,6 +528,7 @@ export default function Step1Yudisium({
               </p>
             )}
           </div>
+          </div>
 
           <div className="form-group" style={{ gridColumn: "1 / -1" }}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
@@ -494,7 +537,7 @@ export default function Step1Yudisium({
                 Apabila terdapat perubahan/perbedaan judul Tugas Akhir dengan yang tertera pada igracias silahkan mengajukan perubahan judul Tugas Akhir
               </span>
             </div>
-            <textarea className="form-input" rows={2} placeholder="Masukkan judul dalam bahasa Indonesia" value={data.judulTugasAkhirIndonesia} onChange={(e) => handleChange("judulTugasAkhirIndonesia", e.target.value)} />
+            <textarea className="form-input" rows={2} placeholder="Masukkan judul dalam bahasa Indonesia" readOnly={readOnly} value={data.judulTugasAkhirIndonesia} onChange={(e) => handleChange("judulTugasAkhirIndonesia", e.target.value)} />
           </div>
 
           <div className="form-group" style={{ gridColumn: "1 / -1" }}>
@@ -504,7 +547,7 @@ export default function Step1Yudisium({
                 Apabila terdapat perubahan/perbedaan judul Tugas Akhir dengan yang tertera pada igracias silahkan mengajukan perubahan judul Tugas Akhir
               </span>
             </div>
-            <textarea className="form-input" rows={2} placeholder="Masukkan judul dalam bahasa Inggris" value={data.judulTugasAkhirInggris} onChange={(e) => handleChange("judulTugasAkhirInggris", e.target.value)} />
+            <textarea className="form-input" rows={2} placeholder="Masukkan judul dalam bahasa Inggris" readOnly={readOnly} value={data.judulTugasAkhirInggris} onChange={(e) => handleChange("judulTugasAkhirInggris", e.target.value)} />
           </div>
 
           <div className="form-group">
@@ -522,6 +565,7 @@ export default function Step1Yudisium({
               value={data.dosenPembimbing1Id}
               onChange={(val) => handleChange("dosenPembimbing1Id", val)}
               placeholder="-- Pilih Dosen Pembimbing 1 --"
+              disabled={readOnly}
             />
           </div>
 
@@ -531,7 +575,8 @@ export default function Step1Yudisium({
               options={dosenOptions}
               value={data.dosenPembimbing2Id}
               onChange={(val) => handleChange("dosenPembimbing2Id", val)}
-              placeholder="-- Pilih Dosen Pembimbing 2 (Opsional) --"
+              placeholder={readOnly ? "-" : "-- Pilih Dosen Pembimbing 2 (Opsional) --"}
+              disabled={readOnly}
             />
           </div>
 
@@ -540,9 +585,9 @@ export default function Step1Yudisium({
             <label className="form-label">
               Pengajuan Cumlaude / Summa Cumlaude
             </label>
-            <select
-              className="form-select"
+            <NativeSelectField
               value={data.pengajuanCumlaude}
+              disabled={readOnly}
               onChange={(e) => {
                 const val = e.target.value;
                 handleChange("pengajuanCumlaude", val);
@@ -555,7 +600,7 @@ export default function Step1Yudisium({
               <option value="Non Cumlaude">Tidak Mengajukan</option>
               <option value="Pengajuan Cumlaude">Ya, Mengajukan Cumlaude</option>
               <option value="Pengajuan Summacumlaude">Ya, Mengajukan Summa Cumlaude</option>
-            </select>
+            </NativeSelectField>
           </div>
 
           {data.pengajuanCumlaude !== "Non Cumlaude" && (
@@ -566,7 +611,7 @@ export default function Step1Yudisium({
                   {["Publikasi Jurnal", "Prestasi Lomba", "HKI/Paten", "Pameran"].map((opsi) => {
                     const isSumma = data.pengajuanCumlaude === "Pengajuan Summacumlaude";
                     const isJurnal = opsi === "Publikasi Jurnal";
-                    const forceDisable = isSumma;
+                    const forceDisable = isSumma || readOnly;
 
                     return (
                       <label
@@ -607,6 +652,7 @@ export default function Step1Yudisium({
                 <textarea
                   className="form-input"
                   placeholder="Sebutkan detail publikasi atau prestasi kamu di sini... (Pisahkan dengan Enter)"
+                  readOnly={readOnly}
                   value={data.evidenCumlaude}
                   onChange={(e) => handleChange("evidenCumlaude", e.target.value)}
                   rows={4}

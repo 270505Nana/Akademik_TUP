@@ -765,7 +765,7 @@ const DocUploadPanel = ({
                         fontWeight: 600,
                       }}
                     >
-                      Max 3MB
+                      Max 1MB
                     </span>
                   </div>
                 </div>
@@ -1134,8 +1134,14 @@ export default function Step2({
     if (typeof setFormAlert === "function") setFormAlert(null);
     setPanelAlert(null);
 
-    if (file.size > 3 * 1024 * 1024) {
-      dispatch({ type: "SET_DOCUMENT_ERROR", docId: targetId, error: `${file.name} melebihi batas 3MB.` });
+    // Maks. 1 MB per file (sama dengan BE)
+    if (file.size > 1 * 1024 * 1024) {
+      const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+      dispatch({
+        type: "SET_DOCUMENT_ERROR",
+        docId: targetId,
+        error: `Ukuran file ${file.name} (${sizeMb} MB) melebihi batas maksimal 1 MB. Silakan kompres file terlebih dahulu.`,
+      });
       return;
     }
 

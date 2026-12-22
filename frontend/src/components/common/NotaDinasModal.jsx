@@ -2,15 +2,17 @@ import React, { useState, useEffect } from 'react';
 import { X, Download } from 'lucide-react';
 import { motion } from 'motion/react';
 import { downloadNotaDinas } from '../../service/api';
+import { getMahasiswaList } from '../../utils/penjadwalanMahasiswa';
 
 const NotaDinasModal = ({ item, onClose }) => {
   const [pdfUrl, setPdfUrl] = useState(null);
   const [loadingPdf, setLoadingPdf] = useState(false);
   const [errorPdf, setErrorPdf] = useState(null);
 
-  const mhs = item?.mahasiswa || item?.raw?.mahasiswa || {};
-  const studentName = mhs.name || item?.nama || 'Mahasiswa';
-  const studentNim = mhs.nim || item?.nim || '-';
+  const members = getMahasiswaList(item);
+  const mhs = members[0] || {};
+  const studentName = members.map(m => m.name).filter(Boolean).join(', ') || item?.nama || 'Mahasiswa';
+  const studentNim = members.map(m => m.nim).filter(Boolean).join(', ') || item?.nim || '-';
   const prodiName = mhs.studyProgram?.name || item?.prodi || '-';
 
   useEffect(() => {

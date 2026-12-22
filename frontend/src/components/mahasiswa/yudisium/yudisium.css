@@ -886,6 +886,27 @@ body {
   cursor: not-allowed;
 }
 
+/* Tombol < > footer: sama dengan halaman sidang */
+#yudisium-main .btn-pagination {
+  color: #334155;
+  border-color: #CBD5E1;
+  background: #fff;
+}
+
+#yudisium-main .btn-pagination:hover:not(:disabled) {
+  border-color: #C0182A;
+  color: #C0182A;
+}
+
+#yudisium-main .btn-pagination:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#yudisium-main .btn-pagination svg {
+  stroke: currentColor;
+}
+
 .page-num {
   width: 32px;
   height: 32px;
@@ -1047,6 +1068,95 @@ body {
 #yudisium-main .form-input.is-disabled:focus {
   border-color: #E5E7EB !important;
   box-shadow: none !important;
+}
+
+/* ── Responsif Step 1 Yudisium ── */
+/* Kolom grid boleh menyusut agar halaman tidak melebar */
+#yudisium-main .form-grid > *,
+#yudisium-main .yud-info-grid > *,
+#yudisium-main .yud-field-row > * {
+  min-width: 0;
+}
+
+@media (max-width: 768px) {
+  /* Field form: 2 kolom -> 1 kolom */
+  #yudisium-main .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Kartu Data Mahasiswa -> 1 kolom */
+  #yudisium-main .yud-info-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* ── Responsif Step 2 Yudisium ── */
+#yudisium-main .doc-section-container,
+#yudisium-main .doc-panel,
+#yudisium-main .doc-panel > div {
+  min-width: 0;
+  max-width: 100%;
+}
+
+#yudisium-main .doc-path-title {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 991.98px) {
+  #yudisium-main .doc-management-container {
+    margin-top: 1.5rem;
+    padding-top: 1.25rem;
+  }
+
+  #yudisium-main .doc-panel {
+    padding: 1.25rem;
+  }
+}
+
+@media (max-width: 575.98px) {
+  #yudisium-main .doc-section-container {
+    margin-bottom: 2.5rem !important;
+  }
+
+  #yudisium-main .doc-path-title {
+    font-size: 1.1rem !important;
+    margin-bottom: 1rem !important;
+  }
+
+  #yudisium-main .doc-panel {
+    padding: 1rem;
+    border-radius: 12px;
+  }
+
+  /* Kotak template: tombol memenuhi lebar */
+  #yudisium-main .yud-template-box {
+    padding: 0;
+  }
+
+  #yudisium-main .yud-template-actions {
+    width: 100%;
+  }
+
+  #yudisium-main .yud-template-actions button {
+    width: 100%;
+    justify-content: center;
+    white-space: normal !important;
+  }
+
+  /* Area unggah menyesuaikan lebar layar */
+  #yudisium-main .yud-dropzone {
+    max-width: 100% !important;
+    padding: 1.5rem 0.75rem !important;
+  }
+
+  /* Kartu file: nama file terpotong rapi */
+  #yudisium-main .file-card > div:first-child {
+    width: 100%;
+  }
+
+  #yudisium-main .doc-panel .btn-primary {
+    width: 100%;
+  }
 }
 
 /* ── Judul Section Step 1 Yudisium (Persis Sidang) ──────────── */

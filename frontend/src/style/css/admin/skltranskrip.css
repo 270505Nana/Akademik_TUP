@@ -863,3 +863,30 @@ body,
   font-size: 13px;
   border-bottom: none !important;
 }
+/* ── Tabel Upload SKL / Transkrip: lebar kolom tetap (!important menimpa .sk-table permohonanSK.css) ── */
+.sk-doc-table { table-layout: fixed !important; width: 100%; min-width: 960px; }
+.sk-doc-table col.col-no      { width: 56px; }
+.sk-doc-table col.col-mhs     { width: 22%; }
+.sk-doc-table col.col-prodi   { width: 18%; }
+.sk-doc-table col.col-periode { width: 18%; }
+.sk-doc-table col.col-status  { width: 136px; }
+.sk-doc-table col.col-tanggal { width: 150px; }
+.sk-doc-table col.col-aksi    { width: 196px; }
+.sk-doc-table th:nth-child(n) { width: auto; }
+
+.sk-doc-table td { word-break: normal; }
+.sk-doc-table td.sk-doc-aksi {
+  overflow: visible !important;
+  text-overflow: clip !important;
+  padding-left: 12px !important;
+  padding-right: 20px !important;
+}
+.sk-doc-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.sk-doc-actions .btn-lihat-doc,
+.sk-doc-actions .btn-edit-doc { flex-shrink: 0; }

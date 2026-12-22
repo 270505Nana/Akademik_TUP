@@ -252,6 +252,115 @@
   opacity: 0.8;
 }
 
+/* ── Tab status (pill, sama dengan filter Upload SKL / Transkrip) ── */
+.vs-status-tabs {
+  gap: 6px;
+  align-items: center;
+}
+
+.vs-status-tabs > .vs-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 9999px;
+  background: #F8FAFC;
+  color: #64748B;
+  font-size: 11px;
+  font-weight: 600;
+  font-family: inherit;
+  transition: all 0.18s ease;
+}
+
+.vs-status-tabs > .vs-tab:hover {
+  border-color: #C0182A;
+  color: #C0182A;
+  background: #FFF1F2;
+}
+
+.vs-status-tabs > .vs-tab.active {
+  background: #C0182A;
+  border-color: #C0182A;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(192, 24, 42, 0.28);
+}
+
+.vs-status-tabs > .vs-tab .vs-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 9999px;
+  font-size: 9.5px;
+  font-weight: 700;
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.08);
+  transition: background 0.18s;
+}
+
+.vs-status-tabs > .vs-tab.active .vs-tab-count {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+/* ── Dropdown Prodi / Periode: gaya sama dengan tab status ── */
+.vs-status-tabs > .vs-prodi-filter > .vs-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 9999px;
+  background: #F8FAFC;
+  color: #64748B;
+  font-size: 11px;
+  font-weight: 600;
+  font-family: inherit;
+  box-shadow: none;
+  transition: all 0.18s ease;
+}
+
+.vs-status-tabs > .vs-prodi-filter > .vs-tab:hover {
+  border-color: #C0182A;
+  color: #C0182A;
+  background: #FFF1F2;
+}
+
+.vs-status-tabs > .vs-prodi-filter > .vs-tab.active {
+  background: #C0182A;
+  border-color: #C0182A;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(192, 24, 42, 0.28);
+}
+
+.vs-status-tabs > .vs-prodi-filter > .vs-tab .vs-tab-count {
+  font-size: 11px;
+  opacity: 0.9;
+}
+
+/* ── Baris pencarian: tinggi seragam 32px ── */
+.vs-filter-bar { gap: 8px; }
+.vs-filter-bar .vs-search-input {
+  height: 32px;
+  box-sizing: border-box;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.vs-filter-bar .vs-btn-refresh {
+  height: 32px;
+  box-sizing: border-box;
+  padding: 0 12px;
+}
+
+/* ── Jarak tab ke tabel ── */
+.vs-status-tabs { padding-top: 12px; }
+
 .vs-table-divider {
   height: 1px;
   margin-top: 16px;
@@ -475,4 +584,31 @@
 
 @keyframes vs-spin {
   to { transform: rotate(360deg); }
+}
+/* ── Tab + dropdown satu baris; layar sempit digeser ke samping ── */
+.vs-status-tabs {
+  flex-wrap: nowrap;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  /* ruang untuk bayangan tab aktif */
+  padding-bottom: 6px;
+  margin-bottom: -4px;
+}
+
+.vs-status-tabs > .vs-tab,
+.vs-status-tabs > .vs-prodi-filter > .vs-tab {
+  flex-shrink: 0;
+  gap: 4px;
+  padding: 0 9px;
+  font-size: 10.5px;
+}
+
+.vs-status-tabs > .vs-prodi-filter {
+  flex-shrink: 0;
+}
+
+.vs-status-tabs > .vs-tab .vs-tab-count {
+  min-width: 16px;
+  padding: 0 3px;
 }

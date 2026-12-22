@@ -73,19 +73,24 @@ const formatPeriodName = (p) => {
   return p.name || (p.period ? `Tahun Ajaran ${p.period}` : '-');
 };
 
-// Helper untuk mem-parsing response periode yudisium baik berupa flat list maupun pair category
+// Maks. 1 MB (sama dengan BE)
+const MAX_DOC_SIZE = 1 * 1024 * 1024;
+
+// SKL/Transkrip hanya untuk status Hasil Sidang Ditetapkan
+const STATUS_HASIL_DITETAPKAN = 'Hasil Sidang Ditetapkan';
+const isTidakLulus = (reg) => String(reg?.statusKelulusan || '').trim().toLowerCase() === 'tidak lulus';
+
+// yudisiumPeriodId registrasi selalu periode pelaksanaan, jadi hanya periode pelaksanaan yang dipakai
 const parseYudisiumPeriods = (raw) => {
   const periodsArray = Array.isArray(raw) ? raw : (raw?.data ?? []);
   const result = [];
+  const pushUnique = (p) => { if (p?.id && !result.some((x) => x.id === p.id)) result.push(p); };
   periodsArray.forEach((item) => {
     if (!item) return;
     if ('pelaksanaan' in item || 'pendaftaran' in item) {
-      const p = item.pelaksanaan || item.pendaftaran;
-      if (p && p.id) result.push(p);
-    } else if (item.id) {
-      if (!item.category || item.category === 'yudisium') {
-        result.push(item);
-      }
+      pushUnique(item.pelaksanaan);
+    } else if (item.id && String(item.category || '').toLowerCase().includes('pelaksanaan')) {
+      pushUnique(item);
     }
   });
   return result;
@@ -205,28 +210,36 @@ const DocUploadManager = ({
       .catch(() => { });
   }, []);
 
-  /*  Fetch data mahasiswa dengan filter server-side yudisiumPeriodId  */
+  /* Ambil data mahasiswa per periode pelaksanaan + status */
   const fetchStudents = useCallback(async (targetPeriodeId, currentPeriods = []) => {
     setLoadingStudents(true);
     try {
-      const params = { limit: 'all' };
-      if (targetPeriodeId) {
-        params.yudisiumPeriodId = targetPeriodeId;
-      }
+      // Tanpa periode, BE hanya memakai periode pendaftaran aktif; "Semua Periode" diambil per periode lalu digabung
+      const periodIds = targetPeriodeId
+        ? [targetPeriodeId]
+        : currentPeriods.map((p) => p.id).filter(Boolean);
 
-      const regResult = await getYudisiumRegistrations(params);
-      const registrations = Array.isArray(regResult)
-        ? regResult
-        : (regResult?.data ?? []);
+      const results = await Promise.all(periodIds.map((pid) =>
+        getYudisiumRegistrations({ limit: 'all', yudisiumPeriodId: pid, status: STATUS_HASIL_DITETAPKAN })
+      ));
+      const registrations = results.flatMap((res) => (Array.isArray(res) ? res : (res?.data ?? [])));
 
-      // Jika filter semua periode dipilih (targetPeriodeId kosong), ambil registrasi yang sudah ter-assign periode
-      const withPeriod = targetPeriodeId
-        ? registrations
-        : registrations.filter((reg) => reg.yudisiumPeriodId || reg.yudisiumPeriod?.id);
+      // 1 mahasiswa = 1 baris (registrasi terbaru)
+      const byMahasiswa = new Map();
+      registrations
+        .filter((reg) => reg?.id && !isTidakLulus(reg))
+        .forEach((reg) => {
+          const key = reg.mahasiswa?.id ?? reg.mahasiswaId ?? reg.id;
+          const prev = byMahasiswa.get(key);
+          if (!prev || new Date(reg.updatedAt || 0) > new Date(prev.updatedAt || 0)) byMahasiswa.set(key, reg);
+        });
+      const withPeriod = [...byMahasiswa.values()];
 
       const normalized = withPeriod.map((reg) => {
         const mhs = reg.mahasiswa ?? reg.student ?? {};
-        const periodObj = reg.yudisiumPeriod ?? currentPeriods.find((p) => p.id === reg.yudisiumPeriodId);
+        // Ambil periode dari daftar periode agar tahun ajaran ikut tampil (reg.yudisiumPeriod tanpa tahun)
+        const periodId = reg.yudisiumPeriodId ?? reg.yudisiumPeriod?.id;
+        const periodObj = currentPeriods.find((p) => p.id === periodId) ?? reg.yudisiumPeriod;
 
         return {
           registrationId: reg.id,
@@ -281,7 +294,8 @@ const DocUploadManager = ({
   const loadInitialData = useCallback(async () => {
     setLoadingPeriods(true);
     try {
-      const rawPeriods = await getYudisiumPeriods('yudisium').catch(() => []);
+      // Tanpa filter kategori (kategori BE: pendaftaran / pelaksanaan)
+      const rawPeriods = await getYudisiumPeriods().catch(() => []);
       const yudisiumPeriods = parseYudisiumPeriods(rawPeriods);
 
       setPeriodeList(yudisiumPeriods);
@@ -306,7 +320,7 @@ const DocUploadManager = ({
   useEffect(() => {
     const intervalId = setInterval(async () => {
       try {
-        const rawPeriods = await getYudisiumPeriods('yudisium').catch(() => []);
+        const rawPeriods = await getYudisiumPeriods().catch(() => []);
         const yudisiumPeriods = parseYudisiumPeriods(rawPeriods);
         setPeriodeList(yudisiumPeriods);
       } catch (e) {
@@ -364,7 +378,7 @@ const DocUploadManager = ({
   const handleRefreshPeriods = async () => {
     setLoadingPeriods(true);
     try {
-      const rawPeriods = await getYudisiumPeriods('yudisium').catch(() => []);
+      const rawPeriods = await getYudisiumPeriods().catch(() => []);
       const yudisiumPeriods = parseYudisiumPeriods(rawPeriods);
       setPeriodeList(yudisiumPeriods);
       fetchStudents(filterPeriodeId, yudisiumPeriods);
@@ -391,8 +405,8 @@ const DocUploadManager = ({
       setFile(null);
       return;
     }
-    if (f.size > 4 * 1024 * 1024) {
-      setUploadError(`${f.name} melebihi batas ukuran 4MB.`);
+    if (f.size > MAX_DOC_SIZE) {
+      setUploadError(`Ukuran file ${f.name} (${(f.size / (1024 * 1024)).toFixed(2)} MB) melebihi batas maksimal 1 MB. Silakan kompres file terlebih dahulu.`);
       setFile(null);
       return;
     }
@@ -674,7 +688,16 @@ const DocUploadManager = ({
 
               {/* Tabel mahasiswa */}
               <div className="sk-table-wrap">
-                <table className="sk-table">
+                <table className="sk-table sk-doc-table">
+                  <colgroup>
+                    <col className="col-no" />
+                    <col className="col-mhs" />
+                    <col className="col-prodi" />
+                    <col className="col-periode" />
+                    <col className="col-status" />
+                    <col className="col-tanggal" />
+                    <col className="col-aksi" />
+                  </colgroup>
                   <thead>
                     <tr>
                       <th className="text-center">No</th>
@@ -683,7 +706,7 @@ const DocUploadManager = ({
                       <th>Periode Yudisium</th>
                       <th className="text-center">Status Berkas</th>
                       <th>Tanggal Upload</th>
-                      <th className="text-center" style={{ width: 150 }}>Aksi</th>
+                      <th className="text-center">Aksi</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -705,7 +728,7 @@ const DocUploadManager = ({
                                 ? 'Tidak ada data yang cocok dengan filter atau pencarian.'
                                 : periodeList.length === 0
                                   ? 'Belum ada periode yudisium yang dibuat.'
-                                  : 'Belum ada mahasiswa yang terdaftar pada periode ini.'}
+                                  : 'Belum ada mahasiswa yang dinyatakan lulus yudisium (hasil sidang ditetapkan) pada periode ini.'}
                             </p>
                           </div>
                         </td>
@@ -745,9 +768,9 @@ const DocUploadManager = ({
                                 {student.uploaded ? student.uploadDate || '-' : '-'}
                               </span>
                             </td>
-                            <td className="text-center">
+                            <td className="text-center sk-doc-aksi">
                               {student.uploaded ? (
-                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                                <div className="sk-doc-actions">
                                   <button
                                     className="btn-lihat-doc"
                                     onClick={() => openViewModal(student)}
@@ -785,9 +808,9 @@ const DocUploadManager = ({
                 <div className="sk-table-footer">
                   <span className="sk-page-info">
                     Menampilkan{' '}
-                    <strong>{Math.min((currentPage - 1) * PAGE_SIZE + 1, filteredList.length)}</strong>
-                    –<strong>{Math.min(currentPage * PAGE_SIZE, filteredList.length)}</strong>
-                    {' '}dari <strong>{filteredList.length}</strong> data
+                    {Math.min((currentPage - 1) * PAGE_SIZE + 1, filteredList.length)}
+                    –{Math.min(currentPage * PAGE_SIZE, filteredList.length)}
+                    {' '}dari {filteredList.length} data
                   </span>
                   <div className="sk-pagination">
                     <button
@@ -940,7 +963,7 @@ const DocUploadManager = ({
                     <span style={{ color: '#C0182A' }}>Klik untuk memilih file</span> atau seret ke sini
                   </p>
                   <p style={{ margin: 0, fontSize: 11, color: '#94A3B8' }}>
-                    Maksimal ukuran: 4MB (Format PDF)
+                    Maksimal ukuran: 1MB (Format PDF)
                   </p>
                 </div>
 

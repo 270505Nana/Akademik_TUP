@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Check, Menu, AlertTriangle, CheckCircle2, Clock, Mail, Loader, ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import "../../components/mahasiswa/yudisium/yudisium.css";
@@ -26,6 +26,7 @@ import { getLatestCompletedDocName } from "../../utils/documentHelper";
 
 const STEP1_REQUIRED = [
   { key: "program", label: "Program" },
+  { key: "ipk", label: "IPK" },
   { key: "tak", label: "TAK" },
   { key: "judulTugasAkhirIndonesia", label: "Judul Tugas Akhir (Indonesia)" },
   { key: "judulTugasAkhirInggris", label: "Judul Tugas Akhir (Inggris)" },
@@ -34,9 +35,117 @@ const STEP1_REQUIRED = [
   { key: "dosenPembimbing1Id", label: "Dosen Pembimbing 1" }
 ];
 
-const YUDISIUM_SKEMA_OPTIONS = ["Sidang Reguler", "Non Sidang"];
+const YUDISIUM_SKEMA_OPTIONS = ["Sidang Reguler", "Non Sidang", "Capstone", "Sidang Khusus Prodi"];
 
-const applySidangScheduleFields = (sidangRegistration, dispatch) => {
+// Tanggal disimpan BE dalam UTC (00:00Z / 23:59:59Z); tampilkan dalam UTC agar tidak maju 1 hari di WIB
+const formatPeriodDate = (value) => {
+  if (!value) return "-";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "-";
+  return d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+};
+
+const HELPDESK_URL = "https://wa.me/6285117001281";
+
+// Tombol helpdesk (sama dengan banner Step 1)
+const HelpdeskBadge = () => (
+  <a
+    className="contact-person-badge"
+    href={HELPDESK_URL}
+    target="_blank"
+    rel="noopener noreferrer"
+    style={{
+      background: "#C0182A",
+      color: "#fff",
+      padding: "10px 16px",
+      borderRadius: "8px",
+      display: "inline-flex",
+      alignItems: "center",
+      gap: "8px",
+      fontSize: "12px",
+      fontWeight: 700,
+      textDecoration: "none",
+      flexShrink: 0,
+      marginTop: 0,
+    }}
+  >
+    <Mail size={15} style={{ flexShrink: 0 }} />
+    <span>Contact Person : Helpdesk Layanan Sidang-Yudisium TUP</span>
+  </a>
+);
+
+const BANNER_TONES = {
+  info: { bg: "#EFF6FF", border: "#BFDBFE", iconBg: "#DBEAFE", icon: "#2563EB", title: "#1E3A8A", text: "#1D4ED8", badgeColor: "#1E40AF" },
+  success: { bg: "#F0FDF4", border: "#BBF7D0", iconBg: "#DCFCE7", icon: "#16A34A", title: "#166534", text: "#15803D", badgeColor: "#166534" },
+  warning: { bg: "#FFFBEB", border: "#FDE68A", iconBg: "#FEF3C7", icon: "#D97706", title: "#92400E", text: "#B45309", badgeColor: "#92400E" },
+};
+
+// Banner status: ikon, judul, label, deskripsi, detail (opsional), helpdesk
+const StatusBanner = ({ tone = "info", icon, title, badge, description, children }) => {
+  const BannerIcon = icon;
+  const c = BANNER_TONES[tone] || BANNER_TONES.info;
+  const hasDetail = Boolean(children);
+
+  return (
+    <div
+      className="info-banner"
+      style={{
+        background: c.bg,
+        border: `1px solid ${c.border}`,
+        borderRadius: "12px",
+        padding: "16px 20px",
+        marginBottom: "24px",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        flexWrap: "wrap",
+        gap: "16px",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: hasDetail ? "flex-start" : "center", gap: "12px", flex: "1 1 320px", minWidth: 0 }}>
+        <div
+          className="banner-icon-container"
+          style={{ width: "40px", height: "40px", background: c.iconBg, borderRadius: "50%", flexShrink: 0 }}
+        >
+          <BannerIcon color={c.icon} size={20} />
+        </div>
+        <div className="banner-content">
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px", flexWrap: "wrap" }}>
+            <h4 style={{ margin: 0, color: c.title, fontWeight: 800, fontSize: "15px" }}>{title}</h4>
+            {badge && (
+              <span style={{ background: c.iconBg, color: c.badgeColor, fontSize: "10px", fontWeight: 800, padding: "2px 8px", borderRadius: "4px" }}>
+                {badge}
+              </span>
+            )}
+          </div>
+          <p style={{ margin: 0, fontSize: "13px", color: c.text, lineHeight: 1.5 }}>{description}</p>
+          {hasDetail && (
+            <div
+              style={{
+                marginTop: "10px",
+                background: "#fff",
+                padding: "10px 14px",
+                borderRadius: "8px",
+                border: `1px solid ${c.border}`,
+                display: "flex",
+                flexDirection: "column",
+                gap: "4px",
+                fontSize: "12.5px",
+                color: c.title,
+              }}
+            >
+              {children}
+            </div>
+          )}
+        </div>
+      </div>
+      <HelpdeskBadge />
+    </div>
+  );
+};
+
+/** Isi tanggal & skema dari data sidang. keepStoredSkema: pertahankan skema tersimpan (sudah submit). */
+const applySidangScheduleFields = (sidangRegistration, dispatch, { keepStoredSkema = false } = {}) => {
   if (!sidangRegistration) return;
 
   if (sidangRegistration.tglSidang) {
@@ -44,16 +153,36 @@ const applySidangScheduleFields = (sidangRegistration, dispatch) => {
     dispatch({ type: "UPDATE_FIELD", field: "tglSidang", value: tglIso });
   }
 
-  const skema = sidangRegistration.skemaSidang;
-  if (skema && YUDISIUM_SKEMA_OPTIONS.includes(skema)) {
+  // Utamakan skema final admin, lalu skema pengajuan
+  const rawSkema = (sidangRegistration.skemaSidangFinal || sidangRegistration.skemaSidang || "").trim();
+  // Data lama: "Reguler" -> "Sidang Reguler"
+  const skema = rawSkema === "Reguler" ? "Sidang Reguler" : rawSkema;
+  if (!keepStoredSkema && skema && YUDISIUM_SKEMA_OPTIONS.includes(skema)) {
     dispatch({ type: "UPDATE_FIELD", field: "skemaSidang", value: skema });
   }
 };
 
+/** Pulihkan pendaftaran terbaru lalu terapkan data sidang (saat load & setelah submit). */
+const restoreLatestYudisium = (registrations, sidangRegistration, dispatch) => {
+  let latest = null;
+  if (Array.isArray(registrations) && registrations.length > 0) {
+    latest = [...registrations].sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))[0];
+    if (latest) dispatch({ type: "RESTORE_FROM_API", payload: latest });
+  }
+  const isSubmitted = Boolean(latest) && latest.isDraft === false;
+  applySidangScheduleFields(sidangRegistration, dispatch, {
+    keepStoredSkema: isSubmitted && Boolean(latest.skemaSidang),
+  });
+};
+
 function validateStep1(data) {
   for (const field of STEP1_REQUIRED) {
-    if (!data[field.key]) return `Kolom "${field.label}" wajib diisi.`;
+    const val = data[field.key];
+    if (val === undefined || val === null || val === "") return `Kolom "${field.label}" wajib diisi.`;
   }
+
+  const ipk = Number(data.ipk);
+  if (Number.isNaN(ipk) || ipk < 0 || ipk > 4) return "IPK harus berupa angka antara 0.00 sampai 4.00.";
 
   if (data.program === "Reguler" && Number(data.tak) < 60) return "Nilai TAK untuk program Reguler minimal 60.";
   if (data.program === "Alih Jenjang" && Number(data.tak) < 25) return "Nilai TAK untuk program Alih Jenjang minimal 25.";
@@ -125,6 +254,8 @@ function PendaftaranYudisiumContent() {
   const [formAlert, setFormAlert] = useState(null);
   const [isSidangScheduleChecking, setIsSidangScheduleChecking] = useState(true);
   const [hasSidangSchedule, setHasSidangSchedule] = useState(false);
+  // Data sidang terakhir, dipakai ulang setelah submit
+  const sidangRegistrationRef = useRef(null);
 
   const registrationId = data.registrationId;
   const mahasiswaId = student?.mahasiswaId || profile?.id || user?.id;
@@ -155,6 +286,7 @@ function PendaftaranYudisiumContent() {
         }
 
         const sidangRegistration = await getSidangRegistrationByStudentId(mahasiswaId);
+        sidangRegistrationRef.current = sidangRegistration;
         const scheduled = Boolean(sidangRegistration?.tglSidang);
         setHasSidangSchedule(scheduled);
 
@@ -164,15 +296,7 @@ function PendaftaranYudisiumContent() {
         dispatch({ type: "SET_DYNAMIC_DOCUMENTS", payload: templates });
 
         const drafts = await getMyYudisiumRegistrations(mahasiswaId);
-        if (drafts && drafts.length > 0) {
-          const sortedDrafts = drafts.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
-          const latestDraft = sortedDrafts[0];
-          if (latestDraft) {
-            dispatch({ type: "RESTORE_FROM_API", payload: latestDraft });
-          }
-        }
-
-        applySidangScheduleFields(sidangRegistration, dispatch);
+        restoreLatestYudisium(drafts, sidangRegistration, dispatch);
       } catch (err) {
         console.error("Gagal inisialisasi data Yudisium:", err);
         setHasSidangSchedule(false);
@@ -209,6 +333,7 @@ function PendaftaranYudisiumContent() {
   const buildSavePayload = () => ({
     ...(registrationId ? { id: registrationId } : {}),
     program: data.program,
+    ipk: data.ipk === "" || data.ipk === undefined || data.ipk === null ? null : Number(data.ipk),
     tak: Number(data.tak),
     judulTugasAkhirIndonesia: data.judulTugasAkhirIndonesia,
     judulTugasAkhirInggris: data.judulTugasAkhirInggris,
@@ -218,7 +343,6 @@ function PendaftaranYudisiumContent() {
     pengajuanCumlaude: data.pengajuanCumlaude,
     skemaCumlaude: data.pengajuanCumlaude !== "Non Cumlaude" ? (Array.isArray(data.skemaCumlaude) ? data.skemaCumlaude.join(", ") : data.skemaCumlaude) : "",
     evidenCumlaude: data.pengajuanCumlaude !== "Non Cumlaude" ? data.evidenCumlaude : null,
-    berminatWirausaha: false,
     mahasiswaId: String(mahasiswaId),
     dosenWaliId: data.dosenWaliId && data.dosenWaliId !== "-" ? data.dosenWaliId : null,
     dosenPembimbing1Id: data.dosenPembimbing1Id ? String(data.dosenPembimbing1Id) : null,
@@ -337,13 +461,7 @@ function PendaftaranYudisiumContent() {
 
       if (mahasiswaId) {
         const drafts = await getMyYudisiumRegistrations(mahasiswaId);
-        if (drafts && drafts.length > 0) {
-          const sortedDrafts = drafts.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
-          const latestDraft = sortedDrafts[0];
-          if (latestDraft) {
-            dispatch({ type: "RESTORE_FROM_API", payload: latestDraft });
-          }
-        }
+        restoreLatestYudisium(drafts, sidangRegistrationRef.current, dispatch);
       }
     } catch (e) {
       setFormAlert({ type: "error", title: "Gagal Submit", msg: e.response?.data?.message || "Gagal mengirim pendaftaran." });
@@ -356,110 +474,84 @@ function PendaftaranYudisiumContent() {
   const renderStatusBanner = () => {
     if (!data.registrationId) return null;
 
-    if (data.yudisiumPeriodId) {
+    // Approve -> Menunggu Sidang Yudisium (periode bisa dipindah); finalize -> Hasil Sidang Ditetapkan
+    const beStatus = (data.status || '').trim().toLowerCase();
+    const isApprovedByStatus = beStatus === 'menunggu sidang yudisium' || beStatus === 'hasil sidang ditetapkan';
+
+    if (data.yudisiumPeriodId || isApprovedByStatus) {
+      const isFinalized = beStatus === 'hasil sidang ditetapkan' || Boolean(data.predikatYudisium || data.pengajuanCumlaudeFinal);
+      const periodInfo = data.yudisiumPeriod;
+      const hasDetail = Boolean(periodInfo || data.predikatYudisium || data.pengajuanCumlaudeFinal || data.message);
+
       return (
-        <div className="info-banner" style={{ marginBottom: '24px', background: '#F0FDF4', borderColor: '#BBF7D0' }}>
-          <div className="banner-icon-container" style={{ background: '#DCFCE7' }}>
-            <CheckCircle2 color="#16A34A" size={24} />
-          </div>
-          <div className="banner-content">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-              <h4 style={{ color: '#166534', margin: 0, fontSize: '16px', fontWeight: 800 }}>Pendaftaran Yudisium Disetujui</h4>
-              <span style={{ background: '#DCFCE7', color: '#166534', fontSize: '10px', fontWeight: 800, padding: '2px 8px', borderRadius: '4px' }}>DISETUJUI</span>
-            </div>
-            <p style={{ color: '#15803D', margin: 0, fontSize: '13px' }}>Selamat! Pendaftaran yudisium telah diverifikasi dan disetujui oleh admin akademik.</p>
-          </div>
-        </div>
+        <StatusBanner
+          tone={isFinalized ? 'success' : 'info'}
+          icon={isFinalized ? CheckCircle2 : Clock}
+          title={isFinalized ? 'Hasil Sidang Yudisium Ditetapkan' : 'Pendaftaran Yudisium Disetujui'}
+          badge={isFinalized ? 'FINAL' : 'MENUNGGU SIDANG YUDISIUM'}
+          description={isFinalized
+            ? 'Selamat! Hasil sidang yudisium Anda telah ditetapkan oleh admin akademik.'
+            : 'Selamat! Berkas pendaftaran yudisium telah diverifikasi dan disetujui. Status Anda saat ini Menunggu Sidang Yudisium.'}
+        >
+          {hasDetail && (
+            <>
+              {periodInfo && (
+                <div>
+                  {/* Sebelum final, periode masih bisa berubah */}
+                  <strong>{isFinalized ? 'Periode Pelaksanaan:' : 'Rencana Periode Pelaksanaan:'}</strong>{' '}
+                  {periodInfo.name || '-'} ({formatPeriodDate(periodInfo.startDate)} — {formatPeriodDate(periodInfo.endDate)})
+                  {!isFinalized && (
+                    <div style={{ marginTop: '2px', fontSize: '11.5px', color: '#64748B', fontStyle: 'italic' }}>
+                      Periode dapat berubah sesuai keputusan admin akademik. Setiap perubahan akan disertai catatan akademik di halaman ini.
+                    </div>
+                  )}
+                </div>
+              )}
+              {data.pengajuanCumlaudeFinal && (
+                <div>
+                  <strong>Skema Final:</strong> {data.pengajuanCumlaudeFinal}
+                  {data.skemaCumlaudeFinal && data.skemaCumlaudeFinal !== '-' && data.skemaCumlaudeFinal !== data.pengajuanCumlaudeFinal ? ` (${data.skemaCumlaudeFinal})` : ''}
+                </div>
+              )}
+              {data.predikatYudisium && (
+                <div><strong>Predikat Yudisium:</strong> {data.predikatYudisium}</div>
+              )}
+              {data.message && (
+                <div><strong>Catatan Akademik:</strong> {data.message}</div>
+              )}
+            </>
+          )}
+        </StatusBanner>
       );
     }
 
     if (data.isEdit) {
       return (
-        <div className="info-banner" style={{ marginBottom: '24px', background: '#FFFBEB', borderColor: '#FDE68A', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: '1 1 320px', minWidth: 0 }}>
-          <div className="banner-icon-container" style={{ background: '#FEF3C7', flexShrink: 0 }}>
-            <AlertTriangle color="#D97706" size={24} />
-          </div>
-          <div className="banner-content">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-              <h4 style={{ color: '#92400E', margin: 0, fontSize: '16px', fontWeight: 800 }}>Dokumen Pendaftaran Perlu Diperbaiki</h4>
-              <span style={{ background: '#FEF3C7', color: '#92400E', fontSize: '10px', fontWeight: 800, padding: '2px 8px', borderRadius: '4px' }}>PERLU PERBAIKAN</span>
-            </div>
-            <p style={{ color: '#B45309', margin: 0, marginBottom: '12px', fontSize: '13px' }}>
+        <StatusBanner
+          tone="warning"
+          icon={AlertTriangle}
+          title="Dokumen Pendaftaran Perlu Diperbaiki"
+          badge="PERLU PERBAIKAN"
+          description={
+            <>
               Tim akademik memberikan catatan: <strong>"{data.message}"</strong>. Silakan perbaiki pengajuan melalui formulir di bawah ini, kemudian kirim ulang.
-            </p>
-            <div style={{ background: '#fff', padding: '10px 16px', borderRadius: '8px', border: '1px solid #FDE68A', display: 'inline-block' }}>
-              <div style={{ fontSize: '12px', color: '#92400E' }}><strong>Batas Waktu Perbaikan:</strong> {new Date(data.isEdit).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
-            </div>
-          </div>
-        </div>
-          <a
-            className="contact-person-badge"
-            href="https://wa.me/6285117001281"
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{
-              background: '#C0182A',
-              color: '#fff',
-              padding: '10px 16px',
-              borderRadius: '8px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              fontSize: '12px',
-              fontWeight: 700,
-              textDecoration: 'none',
-              whiteSpace: 'nowrap',
-              flexShrink: 0,
-              alignSelf: 'flex-end',
-
-            }}
-          >
-            <Mail size={15} />
-            <span>Contact Person : Helpdesk Layanan Sidang-Yudisium TUP</span>
-          </a>
-        </div>
+            </>
+          }
+        >
+          <div><strong>Batas Waktu Perbaikan:</strong> {formatPeriodDate(data.isEdit)}</div>
+        </StatusBanner>
       );
     }
 
     if (!data.isDraft) {
       return (
-        <div className="info-banner" style={{ marginBottom: '24px', background: '#EFF6FF', borderColor: '#BFDBFE', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: '1 1 320px', minWidth: 0 }}>
-            <div className="banner-icon-container" style={{ background: '#DBEAFE', flexShrink: 0 }}>
-              <Clock color="#2563EB" size={24} />
-            </div>
-            <div className="banner-content">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                <h4 style={{ color: '#1E3A8A', margin: 0, fontSize: '16px', fontWeight: 800 }}>Pendaftaran Sedang Diproses</h4>
-                <span style={{ background: '#DBEAFE', color: '#1E40AF', fontSize: '10px', fontWeight: 800, padding: '2px 8px', borderRadius: '4px' }}>MENUNGGU VERIFIKASI</span>
-              </div>
-              <p style={{ color: '#1D4ED8', margin: 0, fontSize: '13px' }}>Pendaftaran yudisium telah berhasil dikirim dan sedang menunggu proses verifikasi oleh tim akademik. Mohon pantau halaman ini secara berkala.</p>
-            </div>
-          </div>
-          <a
-            className="contact-person-badge"
-            href="https://wa.me/6285117001281"
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{
-              background: '#C0182A',
-              color: '#fff',
-              padding: '10px 16px',
-              borderRadius: '8px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              fontSize: '12px',
-              fontWeight: 700,
-              textDecoration: 'none',
-              whiteSpace: 'nowrap',
-              flexShrink: 0,
-            }}
-          >
-            <Mail size={15} />
-            <span>Contact Person : Helpdesk Layanan Sidang-Yudisium TUP</span>
-          </a>
-        </div>
+        <StatusBanner
+          tone="info"
+          icon={Clock}
+          title="Pendaftaran Sedang Diproses"
+          badge="MENUNGGU VERIFIKASI"
+          description="Pendaftaran yudisium telah berhasil dikirim dan sedang menunggu proses verifikasi oleh tim akademik. Mohon pantau halaman ini secara berkala."
+        />
       );
     }
 
@@ -549,7 +641,7 @@ function PendaftaranYudisiumContent() {
                       isRevisionActive={!!data.isEdit}
                     />
                   ) : (
-                    <Step2Yudisium registrationId={registrationId} studentInfo={studentInfo} setFormAlert={setFormAlert} />
+                    <Step2Yudisium registrationId={registrationId} studentInfo={studentInfo} setFormAlert={setFormAlert} readOnly={isLocked} />
                   )}
                 </main>
 

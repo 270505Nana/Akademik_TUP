@@ -23,10 +23,11 @@ import { useAuth } from '../../context/AuthContext';
 import { getAllSidangRegistrations, getSidangPeriods, } from '../../service/api';
 import { determineSidangStatus, STATUS_SIDANG, SIDANG_STATUS_CONFIG, } from '../../components/admin/sidang/Sidangstatushelper';
 import { getEffectiveSidangSchemeAndJalur } from '../../requirement/sidangDocument';
-import '../../style/css/admin/RegistrasiSidang.css';
+import '../../style/css/admin/Registrasisidang.css';
 
+// Tab '' (default) = belum diverifikasi; data terverifikasi lewat filter status
 const FILTER_TABS = [
-  { key: '', label: 'Semua' },
+  { key: '', label: 'Belum Diverifikasi' },
   { key: STATUS_SIDANG.DALAM_PROSES, label: 'Dalam Proses' },
   { key: STATUS_SIDANG.PERLU_REVISI, label: 'Perlu Revisi' },
   { key: STATUS_SIDANG.REVISI_DIPERBARUI, label: 'Revisi Diperbarui' },
