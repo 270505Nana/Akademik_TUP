@@ -6,9 +6,8 @@
   --ap-border: #e2e8f0;
   --ap-text: #0f172a;
   --ap-muted: #64748b;
-  --ap-sidebar-w: 240px;
+  --ap-sidebar-w: 196px;
 }
-
 #main-content {
   margin-left: var(--ap-sidebar-w);
   min-height: 100vh;
