@@ -286,3 +286,87 @@
     align-items: center;
   }
 }
+
+.nav-link-main .nav-arrow.is-expanded {
+  transform: rotate(180deg);
+}
+
+.sidebar-avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.sidebar-logout-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sidebar-logout-modal {
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 28px 24px;
+  max-width: 340px;
+  width: 90%;
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+}
+
+.sidebar-logout-icon-wrap {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: #fef2f2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 14px;
+}
+
+.sidebar-logout-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #111827;
+  margin: 0 0 6px;
+}
+
+.sidebar-logout-desc {
+  font-size: 12.5px;
+  color: #6b7280;
+  margin: 0 0 20px;
+  line-height: 1.5;
+}
+
+.sidebar-logout-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+.sidebar-logout-btn-cancel {
+  padding: 8px 22px;
+  border-radius: 9999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  background: #f3f4f6;
+  color: #374151;
+  border: none;
+  cursor: pointer;
+}
+
+.sidebar-logout-btn-confirm {
+  padding: 8px 22px;
+  border-radius: 9999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  background: var(--primary);
+  color: #ffffff;
+  border: none;
+  cursor: pointer;
+}

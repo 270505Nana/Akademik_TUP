@@ -19,6 +19,7 @@ import PenjadwalanSidang from "./pages/dosen/PenjadwalanSidang";
 import KelolaCLO from "./pages/dosen/KelolaCLO";
 import PengajuanSK from "./pages/mahasiswa/pengajuanSK";
 import PembaruanSK from "./pages/mahasiswa/pembaruanSK";
+import RevisiSidang from "./pages/mahasiswa/revisisidang";
 import PermohonanSK from "./pages/admin/permohonanSK";
 import AturPeriodeSidang from "./pages/admin/aturperiodesidang";
 import DetailMahasiswaPeriodeSidang from "./pages/admin/detailmhsperiodesidang";
@@ -36,6 +37,8 @@ import UnduhBerkasKelulusan from "./pages/mahasiswa/UnduhBerkasKelulusan";
 import KelolaDataDosen from "./pages/admin/keloladatadosen";
 import PenjadwalanSidangAdmin from "./pages/admin/penjadwalansidang";
 import KelolaPusatInformasi from "./pages/admin/PusatInformasi";
+import KelolaAdminProdi from './pages/admin/KelolaAdminProdi';
+import DashboardAdminProdi from "./pages/dosen/dashboardadminprodi";
 
 const Placeholder = ({ title }) => (
   <div style={{ padding: '2rem', textAlign: 'center' }}>
@@ -121,7 +124,15 @@ const App = () => {
               </ProtectedRoute>
             }
           />
-
+          <Route
+            path="/mahasiswa/revisi-sidang"
+            element={
+              <ProtectedRoute allowedRoles={["MAHASISWA"]} requireCompleteProfile={true}>
+                <RevisiSidang />
+              </ProtectedRoute>
+            }
+          />
+          
           <Route
             path="/akademik/verifikasi-yudisium"
             element={
@@ -130,6 +141,17 @@ const App = () => {
               </ProtectedRoute>
             }
           />
+
+          <Route
+            path="/akademik/kelola-admin-prodi"
+            element={
+              <ProtectedRoute allowedRoles={["ADMIN"]}>
+                <KelolaAdminProdi />
+              </ProtectedRoute>
+            }
+          />
+
+
 
           <Route
             path="/dosen/dashboard"
@@ -301,6 +323,15 @@ const App = () => {
             element={
               <ProtectedRoute allowedRoles={["ADMIN"]}>
                 <UploadTranskrip />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/admin-prodi/dashboard"
+            element={
+              <ProtectedRoute allowedRoles={["ADMIN_PRODI"]}>
+                <DashboardAdminProdi />
               </ProtectedRoute>
             }
           />

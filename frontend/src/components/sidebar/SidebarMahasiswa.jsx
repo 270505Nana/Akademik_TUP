@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Home, Calendar, LogOut } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useStudent } from "../../context/StudentContext";
-import "./sidebar.css"; 
+import "./sidebar.css";
 
 const SidebarMahasiswa = ({ isOpen, onClose }) => {
   const location = useLocation();
@@ -22,7 +22,6 @@ const SidebarMahasiswa = ({ isOpen, onClose }) => {
     navigate("/login", { replace: true });
   };
 
-  // Struktur Menu Dibuat Flat (Naik Pangkat)
   const menuSidebar = [
     {
       label: "Beranda",
@@ -34,7 +33,7 @@ const SidebarMahasiswa = ({ isOpen, onClose }) => {
       icon: <Calendar className="nav-icon" size={18} />,
       subItems: [
         { label: "Permohonan Penerbitan SK", path: "/mahasiswa/pengajuan-sk" },
-        { label: "Pembaruan SK Tugas Akhir", path: "/mahasiswa/pembaruan-sk" }
+        { label: "Pembaruan SK Tugas Akhir", path: "/mahasiswa/pembaruan-sk" },
       ],
     },
     {
@@ -42,15 +41,15 @@ const SidebarMahasiswa = ({ isOpen, onClose }) => {
       icon: <Calendar className="nav-icon" size={18} />,
       subItems: [
         { label: "Registrasi Sidang", path: "/mahasiswa/pendaftaran-sidang" },
+        { label: "Revisi Sidang", path: "/mahasiswa/revisi-sidang" },
         { label: "Registrasi Yudisium", path: "/mahasiswa/pendaftaran-yudisium" },
-        { label: "Unduh SKL & Transkrip", path: "/mahasiswa/unduh-berkas" }
+        { label: "Unduh SKL & Transkrip", path: "/mahasiswa/unduh-berkas" },
       ],
     },
   ];
 
   return (
     <>
-      {/* Modal Konfirmasi Logout */}
       {showLogoutConfirm && (
         <div
           style={{
@@ -83,12 +82,14 @@ const SidebarMahasiswa = ({ isOpen, onClose }) => {
             </p>
             <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
               <button
+                type="button"
                 onClick={() => setShowLogoutConfirm(false)}
                 style={{ padding: "9px 24px", borderRadius: 9999, fontSize: 13, fontWeight: 600, background: "#F3F4F6", color: "#374151", border: "none", cursor: "pointer" }}
               >
                 Batal
               </button>
               <button
+                type="button"
                 onClick={handleLogout}
                 style={{ padding: "9px 24px", borderRadius: 9999, fontSize: 13, fontWeight: 700, background: "#C0182A", color: "#fff", border: "none", cursor: "pointer" }}
               >
@@ -99,7 +100,6 @@ const SidebarMahasiswa = ({ isOpen, onClose }) => {
         </div>
       )}
 
-      {/* Sidebar Layout */}
       <aside id="sidebar" className={isOpen ? "open" : ""}>
         <div className="sidebar-logo">
           <div className="logo-icon">S</div>
@@ -108,7 +108,6 @@ const SidebarMahasiswa = ({ isOpen, onClose }) => {
 
         <nav className="sidebar-nav">
           {menuSidebar.map((item, idx) => {
-            // Render menu dengan URL (Beranda)
             if (item.path) {
               return (
                 <div className="nav-item-group" key={idx}>
@@ -124,7 +123,6 @@ const SidebarMahasiswa = ({ isOpen, onClose }) => {
               );
             }
 
-            // Render Header Merah Statis + Sub-menu
             if (item.subItems) {
               return (
                 <div className="nav-item-group" key={idx}>
@@ -164,6 +162,7 @@ const SidebarMahasiswa = ({ isOpen, onClose }) => {
             </div>
           </div>
           <button
+            type="button"
             className="logout-btn"
             onClick={() => setShowLogoutConfirm(true)}
             title="Keluar"

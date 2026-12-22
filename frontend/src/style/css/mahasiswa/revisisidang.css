@@ -1,0 +1,450 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --rev-primary: #C0182A;
+  --rev-primary-dark: #8B0F1E;
+  --rev-primary-xlight: #FFF0F1;
+  --rev-body-bg: #F4F6FB;
+  --rev-surface: #FFFFFF;
+  --rev-surface-subtle: #F8FAFC;
+  --rev-border: #E5E9F2;
+  --rev-border-subtle: #EEF2F6;
+  --rev-text-primary: #111827;
+  --rev-text-secondary: #475569;
+  --rev-text-muted: #64748B;
+  --rev-warning: #B45309;
+  --rev-danger: #DC2626;
+  --rev-radius-sm: 8px;
+  --rev-radius-md: 12px;
+  --rev-transition: 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.rev-layout {
+  display: flex;
+  min-height: 100vh;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  background-color: var(--rev-body-bg);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  color: var(--rev-text-primary);
+  box-sizing: border-box;
+}
+
+.rev-layout #main-content.rev-main-wrapper {
+  margin-left: 0;
+  padding: 0;
+  flex: 1;
+  min-width: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.rev-topbar {
+  background-color: var(--rev-primary);
+  height: 64px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--rev-primary-dark);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-sizing: border-box;
+}
+
+.rev-topbar-toggle {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  border-radius: var(--rev-radius-sm);
+  margin-right: 12px;
+  transition: background-color var(--rev-transition);
+}
+
+.rev-topbar-toggle:hover {
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
+.rev-topbar-brand {
+  font-size: 16px;
+  font-weight: 700;
+  color: #FFFFFF;
+  letter-spacing: -0.01em;
+}
+
+.rev-container {
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 24px 28px 36px;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+}
+
+.rev-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.rev-page-header-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.rev-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rev-page-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--rev-text-primary);
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.rev-page-subtitle {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--rev-text-muted);
+}
+
+.rev-outline-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 14px;
+  background-color: var(--rev-surface);
+  color: var(--rev-text-primary);
+  border: 1px solid var(--rev-border);
+  border-radius: var(--rev-radius-sm);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.rev-outline-btn:hover {
+  border-color: var(--rev-primary);
+  color: var(--rev-primary);
+  background-color: var(--rev-primary-xlight);
+}
+
+.rev-card {
+  background-color: var(--rev-surface);
+  border: 1px solid var(--rev-border);
+  border-radius: var(--rev-radius-md);
+  box-shadow: 0 1px 3px rgba(17, 24, 39, 0.03);
+}
+
+.rev-deadline-card {
+  padding: 18px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.rev-deadline-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.rev-deadline-icon-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--rev-primary-dark);
+  flex-shrink: 0;
+}
+
+.rev-deadline-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.rev-deadline-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--rev-text-muted);
+}
+
+.rev-deadline-date {
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--rev-text-primary);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.rev-deadline-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rev-deadline-status.is-warning {
+  color: var(--rev-warning);
+}
+
+.rev-deadline-status.is-danger {
+  color: var(--rev-danger);
+}
+
+.rev-deadline-status.is-neutral {
+  color: var(--rev-text-muted);
+}
+
+.rev-thesis-card {
+  padding: 14px 22px;
+}
+
+.rev-thesis-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--rev-text-primary);
+}
+
+.rev-thesis-label {
+  color: var(--rev-text-muted);
+  font-weight: 500;
+}
+
+.rev-thesis-title {
+  color: var(--rev-text-primary);
+  font-weight: 700;
+}
+
+.rev-examiner-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rev-examiner-card {
+  overflow: hidden;
+}
+
+.rev-examiner-header {
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--rev-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.rev-examiner-name {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--rev-text-primary);
+  line-height: 1.3;
+}
+
+.rev-examiner-meta {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--rev-text-muted);
+}
+
+.rev-examiner-body {
+  padding: 16px 22px 20px;
+}
+
+.rev-note-textarea {
+  width: 100%;
+  min-height: 112px;
+  padding: 14px 16px;
+  background-color: var(--rev-surface-subtle);
+  border: 1px solid var(--rev-border-subtle);
+  border-radius: var(--rev-radius-sm);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--rev-text-secondary);
+  line-height: 1.65;
+  resize: vertical;
+  field-sizing: content;
+  box-sizing: border-box;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.rev-note-textarea:focus {
+  border-color: #CBD5E1;
+}
+
+.rev-note-textarea::placeholder {
+  color: #94A3B8;
+  font-style: italic;
+}
+
+.rev-note-print-text {
+  display: none;
+}
+
+.rev-footer {
+  margin-top: auto;
+  padding: 12px 16px;
+  flex-shrink: 0;
+  background-color: var(--rev-surface);
+  border-top: 1px solid var(--rev-border);
+  text-align: center;
+}
+
+.rev-footer p {
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #9CA3AF;
+}
+
+@media (min-width: 992px) {
+  .rev-layout {
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .rev-layout #sidebar {
+    position: relative;
+    top: auto;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    height: 100vh;
+    flex-shrink: 0;
+    transform: none;
+    z-index: 110;
+  }
+
+  .rev-layout #main-content.rev-main-wrapper {
+    height: 100vh;
+    overflow-y: auto;
+    margin-left: 0;
+  }
+
+  .rev-layout.is-sidebar-collapsed #sidebar {
+    display: none;
+  }
+}
+
+@media (max-width: 991px) {
+  .rev-topbar {
+    padding: 0 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  .rev-container {
+    padding: 16px;
+    gap: 14px;
+  }
+
+  .rev-page-header {
+    align-items: flex-start;
+  }
+
+  .rev-page-title {
+    font-size: 18px;
+  }
+
+  .rev-deadline-card,
+  .rev-thesis-card,
+  .rev-examiner-header,
+  .rev-examiner-body {
+    padding: 14px 16px;
+  }
+
+  .rev-deadline-date {
+    font-size: 17px;
+  }
+}
+
+@media print {
+  .rev-no-print,
+  .rev-layout #sidebar,
+  .rev-layout #sidebar-overlay,
+  .rev-note-textarea {
+    display: none !important;
+  }
+
+  .rev-layout {
+    display: block;
+    height: auto !important;
+    overflow: visible !important;
+    background-color: #FFFFFF;
+  }
+
+  .rev-layout #main-content.rev-main-wrapper {
+    margin-left: 0 !important;
+    height: auto !important;
+    min-height: auto;
+    overflow: visible !important;
+  }
+
+  .rev-container {
+    max-width: 100%;
+    padding: 0;
+    gap: 12px;
+  }
+
+  .rev-card {
+    box-shadow: none;
+    border-color: #CBD5E1;
+  }
+
+  .rev-examiner-card {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .rev-note-print-text {
+    display: block;
+    padding: 12px 14px;
+    background-color: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: var(--rev-radius-sm);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--rev-text-secondary);
+    line-height: 1.65;
+    white-space: pre-wrap;
+    word-break: break-word;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
