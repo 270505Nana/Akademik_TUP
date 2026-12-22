@@ -700,14 +700,37 @@ export const editYudisiumRegistrationByAdmin = async (id, body, req) => {
     where: { id },
   });
 
-  if (!existingRegistration) {
+  if (!existingRegistration || existingRegistration.deletedAt) {
     const error = new Error("Pendaftaran yudisium tidak ditemukan");
     error.statusCode = 404;
     throw error;
   }
 
+  if (existingRegistration.isDraft) {
+    const error = new Error(
+      "Pendaftaran yudisium yang masih berstatus draft tidak dapat diedit oleh admin",
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+
+  if (existingRegistration.isEdit != null) {
+    const error = new Error(
+      "Pendaftaran yudisium sedang dalam masa izin edit mahasiswa dan tidak dapat diedit oleh admin",
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+
+  if (existingRegistration.status === "Hasil Sidang Ditetapkan") {
+    const error = new Error(
+      "Pendaftaran yudisium yang sudah difinalisasi tidak dapat diedit oleh admin",
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+
   const {
-    mahasiswaId,
     program,
     dosenWaliId,
     dosenPembimbing1Id,
@@ -722,19 +745,6 @@ export const editYudisiumRegistrationByAdmin = async (id, body, req) => {
     skemaCumlaude,
     evidenCumlaude,
   } = body;
-
-  let studentForSave;
-  if (mahasiswaId !== undefined && mahasiswaId !== null) {
-    studentForSave = await prisma.mahasiswa.findUnique({
-      where: { id: mahasiswaId },
-      select: { id: true, dosenWaliId: true },
-    });
-    if (!studentForSave) {
-      const error = new Error("Mahasiswa tidak ditemukan");
-      error.statusCode = 404;
-      throw error;
-    }
-  }
 
   if (dosenWaliId !== undefined && dosenWaliId !== null) {
     const doswalExists = await prisma.dosen.findUnique({
@@ -792,12 +802,6 @@ export const editYudisiumRegistrationByAdmin = async (id, body, req) => {
   }
   if (evidenCumlaude !== undefined) {
     updateData.evidenCumlaude = evidenCumlaude;
-  }
-  if (mahasiswaId !== undefined) {
-    updateData.mahasiswaId = mahasiswaId;
-    if (dosenWaliId === undefined && studentForSave) {
-      updateData.dosenWaliId = studentForSave.dosenWaliId || null;
-    }
   }
   if (dosenWaliId !== undefined) updateData.dosenWaliId = dosenWaliId;
   if (dosenPembimbing1Id !== undefined) {

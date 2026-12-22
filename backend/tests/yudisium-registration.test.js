@@ -526,6 +526,81 @@ describe("Yudisium Registration - List & Filter by Periode", () => {
 
       expect(res.status).toBe(404);
     });
+
+    it("menolak (400) jika mengirim mahasiswaId karena mahasiswaId tidak diizinkan diubah", async () => {
+      const token = jwt.sign(
+        { id: "admin-uuid", role: "ADMIN", email: "admin@telkomuniversity.ac.id" },
+        JWT_SECRET,
+        { expiresIn: "1h" }
+      );
+
+      const res = await request(app)
+        .put("/api/yudisium-registrations/yud-reg-1/admin-edit")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ mahasiswaId: "mhs-baru-uuid" });
+
+      expect(res.status).toBe(400);
+    });
+
+    it("menolak edit admin jika masih draft, isEdit tidak null, sudah difinalisasi, atau sudah di-soft delete", async () => {
+      const token = jwt.sign(
+        { id: "admin-uuid", role: "ADMIN", email: "admin@telkomuniversity.ac.id" },
+        JWT_SECRET,
+        { expiresIn: "1h" }
+      );
+
+      vi.spyOn(prisma.yudisiumRegistration, "findUnique").mockResolvedValueOnce({
+        id: "yud-reg-1",
+        status: "Dalam Proses",
+        isDraft: true,
+        isEdit: null,
+        deletedAt: null,
+      });
+      const resDraft = await request(app)
+        .put("/api/yudisium-registrations/yud-reg-1/admin-edit")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ ipk: 3.7 });
+      expect(resDraft.status).toBe(400);
+
+      vi.spyOn(prisma.yudisiumRegistration, "findUnique").mockResolvedValueOnce({
+        id: "yud-reg-1",
+        status: "Dalam Proses",
+        isDraft: false,
+        isEdit: new Date("2026-12-30T00:00:00.000Z"),
+        deletedAt: null,
+      });
+      const resIsEdit = await request(app)
+        .put("/api/yudisium-registrations/yud-reg-1/admin-edit")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ ipk: 3.7 });
+      expect(resIsEdit.status).toBe(400);
+
+      vi.spyOn(prisma.yudisiumRegistration, "findUnique").mockResolvedValueOnce({
+        id: "yud-reg-1",
+        status: "Hasil Sidang Ditetapkan",
+        isDraft: false,
+        isEdit: null,
+        deletedAt: null,
+      });
+      const resFinal = await request(app)
+        .put("/api/yudisium-registrations/yud-reg-1/admin-edit")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ ipk: 3.7 });
+      expect(resFinal.status).toBe(400);
+
+      vi.spyOn(prisma.yudisiumRegistration, "findUnique").mockResolvedValueOnce({
+        id: "yud-reg-1",
+        status: "Dalam Proses",
+        isDraft: false,
+        isEdit: null,
+        deletedAt: new Date(),
+      });
+      const resDeleted = await request(app)
+        .put("/api/yudisium-registrations/yud-reg-1/admin-edit")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ ipk: 3.7 });
+      expect(resDeleted.status).toBe(404);
+    });
   });
 
   describe("Generate Otomatis predikatYudisium", () => {
