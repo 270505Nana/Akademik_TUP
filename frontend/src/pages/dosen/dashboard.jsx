@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import {Users,ClipboardCheck,Calendar,Clock,MapPin,Video,Eye,Search,Menu,X,} from 'lucide-react';
 import SidebarDosen from '../../components/sidebar/SidebarDosen';
 import FooterDosen from '../../components/common/FooterDosen';
-import '../dashboard.css';
+// import '../dashboard.css';
 import '../../style/css/dosen/dashboard.css';
 
 const DUMMY_PROFIL = {
