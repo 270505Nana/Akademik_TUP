@@ -1331,5 +1331,41 @@ describe("Penjadwalan Sidang - Skema Capstone & Validasi Konflik", () => {
         statusCode: 404,
       });
     });
+
+    it("setPengujiSidang (Dosen Ketua KK) berhasil menyimpan penguji tanpa error sidangPeriodId/tglSidang", async () => {
+      vi.spyOn(prisma.sidangRegistration, "findUnique").mockResolvedValue({
+        id: "reg-penguji-1",
+        sidangPeriodId: "per-1",
+        skemaSidangFinal: "Reguler",
+        dosenPembimbing1Id: "d1",
+        dosenPembimbing2Id: null,
+        dosenPembimbing1: { id: "d1", researchGroupId: "rg-1" },
+        sidangPeriod: { id: "per-1", isPublished: false },
+        tglSidang: null,
+        ruanganSidangId: null,
+        isLocked: false,
+        deletedAt: null,
+      });
+      vi.spyOn(prisma.dosen, "findUnique")
+        .mockResolvedValueOnce({ id: "p1", deletedAt: null })
+        .mockResolvedValueOnce({ id: "p2", deletedAt: null });
+      vi.spyOn(prisma.sidangRegistration, "update").mockResolvedValue({
+        id: "reg-penguji-1",
+        dosenPenguji1Id: "p1",
+        dosenPenguji2Id: "p2",
+        status: "Pendaftaran Diterima",
+      });
+
+      const result = await setPengujiSidang({
+        id: "reg-penguji-1",
+        dosenPenguji1Id: "p1",
+        dosenPenguji2Id: "p2",
+        user: { id: "u-ketua", role: "DOSEN" },
+        dosen: { id: "d-ketua", researchGroupId: "rg-1" },
+      });
+
+      expect(result.dosenPenguji1Id).toBe("p1");
+      expect(result.dosenPenguji2Id).toBe("p2");
+    });
   });
 });
