@@ -10,49 +10,50 @@ const SidebarAdmin = ({ isOpen, onClose }) => {
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   const menuSidebar = [
-  {
-    label: 'Utama',
-    icon: <Home size={13} />,
-    items: [
-      { label: 'Beranda', path: '/akademik/dashboard' }
-    ]
-  },
-  {
-    label: 'Kelola Periode',
-    icon: <Calendar size={13} />,
-    items: [
-      { label: 'Kelola Periode Sidang', path: '/akademik/atur-periode/sidang' },
-      { label: 'Kelola Periode Yudisium', path: '/akademik/atur-periode/yudisium' },
-    ]
-  },
-  {
-    label: 'Manajemen Akademik',
-    icon: <Database size={13} />,
-    items: [
-      { label: 'Manajemen Data Dosen', path: '/akademik/data-dosen' },
-      { label: 'Manajemen Data Pusat Informasi', path: '/akademik/pusat-informasi' },
-      { label: 'Manajemen Persyaratan Berkas', path: '/akademik/atur-berkas' }
-    ]
-  },
-  {
-    label: 'Layanan Akhir Studi',
-    icon: <FileCheck size={13} />,
-    items: [
-      { label: 'Administrasi Sidang', path: '/akademik/registrasi-sidang-all' },
-      { label: 'Penjadwalan Sidang', path: '/akademik/penjadwalan-sidang' },
-      { label: 'Administrasi Yudisium', path: '/akademik/verifikasi-yudisium' }
-    ]
-  },
-  {
-    label: 'Layanan SK & SKL',
-    icon: <FileText size={13} />,
-    items: [
-      { label: 'Permohonan SK TA', path: '/akademik/permohonan-sk' },
-      { label: 'Upload SKL', path: '/akademik/upload-skl' },
-      { label: 'Upload Transkrip', path: '/akademik/upload-transkrip' },
-    ]
-  }
-];
+    {
+      label: 'Utama',
+      icon: <Home size={13} />,
+      items: [
+        { label: 'Beranda', path: '/akademik/dashboard' }
+      ]
+    },
+    {
+      label: 'Kelola Periode',
+      icon: <Calendar size={13} />,
+      items: [
+        { label: 'Kelola Periode Sidang', path: '/akademik/atur-periode/sidang' },
+        { label: 'Kelola Periode Yudisium', path: '/akademik/atur-periode/yudisium' },
+      ]
+    },
+    {
+      label: 'Manajemen Akademik',
+      icon: <Database size={13} />,
+      items: [
+        { label: 'Manajemen Data Dosen', path: '/akademik/data-dosen' },
+        { label: 'Manajemen Data Pusat Informasi', path: '/akademik/pusat-informasi' },
+        { label: 'Manajemen Persyaratan Berkas', path: '/akademik/atur-berkas' },
+        { label: 'Kelola Admin Prodi', path: '/akademik/kelola-admin-prodi' }
+      ]
+    },
+    {
+      label: 'Layanan Akhir Studi',
+      icon: <FileCheck size={13} />,
+      items: [
+        { label: 'Administrasi Sidang', path: '/akademik/registrasi-sidang-all' },
+        { label: 'Penjadwalan Sidang', path: '/akademik/penjadwalan-sidang' },
+        { label: 'Administrasi Yudisium', path: '/akademik/verifikasi-yudisium' }
+      ]
+    },
+    {
+      label: 'Layanan SK & SKL',
+      icon: <FileText size={13} />,
+      items: [
+        { label: 'Permohonan SK TA', path: '/akademik/permohonan-sk' },
+        { label: 'Upload SKL', path: '/akademik/upload-skl' },
+        { label: 'Upload Transkrip', path: '/akademik/upload-transkrip' },
+      ]
+    }
+  ];
 
   const handleLogout = () => setShowLogoutConfirm(true);
   const confirmLogout = () => { setShowLogoutConfirm(false); logout(); navigate('/login', { replace: true }); };
@@ -82,7 +83,6 @@ const SidebarAdmin = ({ isOpen, onClose }) => {
       )}
 
       <aside id="sidebar" className={isOpen ? 'open' : ''}>
-        
         <div className="sidebar-logo">
           <div className="logo-icon">S</div>
           <span className="logo-text">SIMTA</span>
@@ -91,7 +91,6 @@ const SidebarAdmin = ({ isOpen, onClose }) => {
         <nav className="sidebar-nav">
           {menuSidebar.map((section, sIdx) => (
             <div key={sIdx} className="nav-item-group">
-              
               <div className="nav-section-header">
                 <span className="nav-icon">{section.icon}</span>
                 <span>{section.label}</span>
@@ -110,7 +109,6 @@ const SidebarAdmin = ({ isOpen, onClose }) => {
                   </li>
                 ))}
               </ul>
-
             </div>
           ))}
         </nav>

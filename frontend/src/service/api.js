@@ -1123,4 +1123,72 @@ export const exportSktaZip = async (params = {}) => {
   }
 };
 
+
+
+// --------------------------------------------- KELOLA ADMIN PRODI NEW---------------------------
+export const getAdminProdiList = async (params = {}, signal) => {
+  const safeParams = { ...params };
+  if (safeParams.limit === "all" || safeParams.limit > 100) {
+    safeParams.limit = 100;
+  }
+  const config = signal ? { params: safeParams, signal } : { params: safeParams };
+  const response = await api.get("/api/admin-prodi", config);
+  return response.data;
+};
+
+export const getAllAdminProdi = async (params = {}, signal) => {
+  const firstRes = await getAdminProdiList({ ...params, limit: 100, page: 1 }, signal);
+  const firstData = Array.isArray(firstRes?.data)
+    ? firstRes.data
+    : Array.isArray(firstRes)
+      ? firstRes
+      : [];
+  const totalPages = Number(firstRes?.pagination?.totalPages ?? 1);
+
+  if (totalPages > 1) {
+    const pagePromises = [];
+    for (let page = 2; page <= totalPages; page += 1) {
+      pagePromises.push(
+        getAdminProdiList({ ...params, limit: 100, page }, signal).then((res) =>
+          Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : []
+        )
+      );
+    }
+    const otherPages = await Promise.all(pagePromises);
+    return [firstData, ...otherPages].flat();
+  }
+
+  return firstData;
+};
+
+export const createAdminProdi = async ({ email, name, phone, studyProgramId }) => {
+  const payload = { email, name, phone };
+  if (studyProgramId) {
+    payload.studyProgramId = studyProgramId;
+  }
+  const response = await api.post("/api/admin-prodi", payload);
+  return response.data;
+};
+
+export const updateAdminProdi = async (id, { email, name, phone, studyProgramId }) => {
+  const payload = { email, name, phone };
+  if (studyProgramId) {
+    payload.studyProgramId = studyProgramId;
+  }
+  const response = await api.put(`/api/admin-prodi/${encodeURIComponent(id)}`, payload);
+  return response.data;
+};
+
+export const getKebutuhanSnackSidang = async (params = {}) => {
+  const cleanParams = {};
+  if (params.search && params.search.trim() !== '') cleanParams.search = params.search.trim();
+  if (params.studyProgramId) cleanParams.studyProgramId = params.studyProgramId;
+  if (params.tglSidang) cleanParams.tglSidang = params.tglSidang;
+  if (params.sort) cleanParams.sort = params.sort;
+  if (params.page !== undefined) cleanParams.page = params.page;
+  if (params.limit !== undefined) cleanParams.limit = params.limit;
+
+  const response = await api.get('/api/kebutuhan-snack-sidang', { params: cleanParams });
+  return response.data;
+};
 export default api;
