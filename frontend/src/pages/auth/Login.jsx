@@ -1,9 +1,15 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import {
-  BsMortarboardFill, BsPersonBadgeFill, BsPersonFill,
-  BsLockFill, BsArrowRightCircleFill, BsArrowLeft,
-  BsQuestionCircle, BsEyeFill, BsEyeSlashFill,
+  BsMortarboardFill,
+  BsPersonBadgeFill,
+  BsPersonFill,
+  BsLockFill,
+  BsArrowRightCircleFill,
+  BsArrowLeft,
+  BsQuestionCircle,
+  BsEyeFill,
+  BsEyeSlashFill,
 } from "react-icons/bs";
 
 import bgLogin from "../../assets/bg-login.png";
@@ -18,7 +24,14 @@ import { useStudent } from "../../context/StudentContext";
 
 const TAB_ALLOWED_ROLES = {
   mahasiswa: ["MAHASISWA"],
-  dosen: ["DOSEN", "ADMIN"],
+  dosen: ["DOSEN", "ADMIN", "ADMIN_PRODI"],
+};
+
+const ROLE_DASHBOARD_MAP = {
+  MAHASISWA: "/mahasiswa/dashboard",
+  DOSEN: "/dosen/dashboard",
+  ADMIN: "/akademik/dashboard",
+  ADMIN_PRODI: "/admin-prodi/dashboard",
 };
 
 const LoginPage = () => {
@@ -26,7 +39,7 @@ const LoginPage = () => {
   const [ssoUsername, setSsoUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [alert, setAlert] = useState(null); 
+  const [alert, setAlert] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
@@ -51,12 +64,10 @@ const LoginPage = () => {
 
   useEffect(() => {
     if (isAuthenticated && user && !isLoading && !isSuccess) {
-      const roleMap = {
-        MAHASISWA: "/mahasiswa/dashboard",
-        DOSEN: "/dosen/dashboard",
-        ADMIN: "/akademik/dashboard",
-      };
-      navigate(roleMap[user.role] || "/login", { replace: true });
+      const target = ROLE_DASHBOARD_MAP[user.role];
+      if (target) {
+        navigate(target, { replace: true });
+      }
     }
   }, [isAuthenticated, user, isLoading, isSuccess, navigate]);
 
@@ -71,7 +82,8 @@ const LoginPage = () => {
     e.preventDefault();
     setAlert(null);
 
-    if (!ssoUsername.trim()) {
+    const trimmedEmail = ssoUsername.trim();
+    if (!trimmedEmail) {
       setAlert({ type: "error", msg: "Email tidak boleh kosong." });
       return;
     }
@@ -82,7 +94,7 @@ const LoginPage = () => {
 
     setIsLoading(true);
     try {
-      const data = await loginUser({ email: ssoUsername, password });
+      const data = await loginUser({ email: trimmedEmail, password });
       const role = data.data?.role?.toUpperCase()?.trim();
 
       const allowedRolesForTab = TAB_ALLOWED_ROLES[activeTab];
@@ -90,8 +102,19 @@ const LoginPage = () => {
         const errMsg =
           activeTab === "mahasiswa"
             ? "Akun ini bukan akun mahasiswa. Silakan login melalui tab Dosen/Pegawai."
-            : "Akun ini adalah akun mahasiswa. Silakan login melalui tab Mahasiswa.";
+            : role === "MAHASISWA"
+              ? "Akun ini adalah akun mahasiswa. Silakan login melalui tab Mahasiswa."
+              : "Role akun ini belum dikonfigurasi untuk masuk melalui portal ini.";
         setAlert({ type: "error", msg: errMsg });
+        return;
+      }
+
+      const destination = ROLE_DASHBOARD_MAP[role];
+      if (!destination) {
+        setAlert({
+          type: "error",
+          msg: "Halaman tujuan untuk role akun ini belum tersedia.",
+        });
         return;
       }
 
@@ -112,13 +135,6 @@ const LoginPage = () => {
         token: data.token,
       });
 
-      const destination =
-        {
-          MAHASISWA: "/mahasiswa/dashboard",
-          DOSEN: "/dosen/dashboard",
-          ADMIN: "/akademik/dashboard",
-        }[role] || "/login";
-
       setIsSuccess(true);
       setAlert({
         type: "success",
@@ -131,7 +147,11 @@ const LoginPage = () => {
       let errMsg = "Login gagal. Periksa email dan password kamu.";
       if (backendMsg.includes("tidak ditemukan") || backendMsg.includes("not found")) {
         errMsg = "Akun dengan email ini tidak terdaftar.";
-      } else if (backendMsg.includes("password") || backendMsg.includes("salah") || backendMsg.includes("invalid")) {
+      } else if (
+        backendMsg.includes("password") ||
+        backendMsg.includes("salah") ||
+        backendMsg.includes("invalid")
+      ) {
         errMsg = "Email atau password yang kamu masukkan salah.";
       } else if (backendMsg.includes("belum diverifikasi")) {
         errMsg = "Akun kamu belum diverifikasi. Silakan hubungi admin.";
@@ -262,7 +282,7 @@ const LoginPage = () => {
           </form>
 
           <p className="forgot-text">
-            <BsQuestionCircle /> <em>Lupa password?</em>&nbsp;
+            <BsQuestionCircle /> <em>Lupa password?</em> 
             <a href="#" className="forgot-link">
               Hub helpdesk
             </a>
@@ -270,7 +290,7 @@ const LoginPage = () => {
 
           {activeTab === "mahasiswa" && (
             <p className="login-redirect">
-              Belum punya akun?&nbsp;
+              Belum punya akun? 
               <Link to="/register" className="forgot-link">
                 Daftar di sini
               </Link>

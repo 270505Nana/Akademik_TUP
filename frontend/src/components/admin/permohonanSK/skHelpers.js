@@ -19,6 +19,7 @@
  * jatuh ke "dalam-proses" biasa untuk kasus resubmit — begitu BE mengirim field ini,
  * behavior "mengirim-revisi" otomatis aktif tanpa perlu ubah kode di sini lagi.
  */
+import { BACKEND_STATUS_SK } from '../../common/Skstatushelper';
 
 export const ALUR_STEPS = [
   'Data diproses di I-Gracias untuk pengecekan nomor SK',
@@ -35,36 +36,62 @@ export const unwrapResponse = (raw) => {
   return raw;
 };
 
-/**
- * determineStatus
- * @param {object|null} permohonan  row PermohonanSkta lengkap (dari getAllSktaRequests/getSktaRequestById)
- * @returns {'dalam-proses'|'mengirim-revisi'|'belum-terbit'|'sudah-terbit'}
- */
-export const determineStatus = (permohonan) => {
-  if (!permohonan) return 'dalam-proses';
-
-  const hasLang     = permohonan.hasTakenLanguageTest     === true;
-  const hasProposal = permohonan.hasUploadedFinalProposal === true;
-  const hasFile      = !!permohonan.sktaUploadPath || !!permohonan.sktaDownloadUrl
-    || (Array.isArray(permohonan.sktaResponseUploads) && permohonan.sktaResponseUploads.length > 0);
-
-  if (hasLang && hasProposal && hasFile) return 'sudah-terbit';
-
-  // Admin baru menolak, mahasiswa belum resubmit (message/isEdit masih terisi)
-  if (permohonan.message || permohonan.isEdit) return 'belum-terbit';
-
-  // Mahasiswa sudah resubmit setelah ditolak (message/isEdit sudah di-clear BE),
-  // tapi masih ada jejak "pernah ditolak" via wasRejectedBefore.
-  // [Menunggu field ini tersedia dari BE — lihat catatan di atas]
-  if (permohonan.wasRejectedBefore === true) return 'mengirim-revisi';
-
-  return 'dalam-proses';
+const isExpDatePassed = (expDate) => {
+  if (!expDate) return false;
+  const exp = new Date(expDate);
+  exp.setHours(23, 59, 59, 999);
+  return exp < new Date();
 };
 
-/**
- * Ambil ID upload SK terbaru — pakai createdAt, BUKAN pengurangan numerik id
- * (id sekarang UUID string, "a" - "b" akan selalu NaN dan sorting jadi gak reliable).
- */
+export const determineStatus = (permohonan) => {
+  if (!permohonan) return 'menunggu-persetujuan';
+
+  const beStatus = permohonan.status;
+
+  if (beStatus === BACKEND_STATUS_SK.DISETUJUI) {
+    return isExpDatePassed(permohonan.expDate) ? 'kedaluwarsa' : 'disetujui';
+  }
+
+  if (beStatus === BACKEND_STATUS_SK.PERLU_REVISI) {
+    return 'perlu-revisi';
+  }
+
+  if (beStatus === BACKEND_STATUS_SK.DITOLAK) {
+    return 'ditolak';
+  }
+
+  if (beStatus === BACKEND_STATUS_SK.MENUNGGU_PERSETUJUAN) {
+    return permohonan.wasRejectedBefore === true ? 'mengirim-revisi' : 'menunggu-persetujuan';
+  }
+
+  if (beStatus === BACKEND_STATUS_SK.DRAFT) {
+    return 'draft';
+  }
+
+  const hasFile = Boolean(permohonan.sktaUploadPath || permohonan.sktaDownloadUrl);
+  if (hasFile) {
+    return isExpDatePassed(permohonan.expDate) ? 'kedaluwarsa' : 'disetujui';
+  }
+
+  if (permohonan.isDraft && (permohonan.isEdit || permohonan.wasRejectedBefore)) {
+    return 'perlu-revisi';
+  }
+
+  if (permohonan.wasRejectedBefore && (!permohonan.isEdit || new Date(permohonan.isEdit) <= new Date())) {
+    return 'ditolak';
+  }
+
+  if (permohonan.wasRejectedBefore === true) {
+    return 'mengirim-revisi';
+  }
+
+  return 'menunggu-persetujuan';
+};
+
+export const isIssuedStatus = (status) => {
+  return status === 'disetujui' || status === 'kedaluwarsa';
+};
+
 export const getSkUploadId = (skUploads = []) => {
   if (!Array.isArray(skUploads) || skUploads.length === 0) return null;
   const sorted = [...skUploads].sort(
