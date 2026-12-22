@@ -715,9 +715,38 @@ export const editSidangRegistrationByAdmin = async (id, body, req) => {
     where: { id },
   });
 
-  if (!existingRegistration) {
+  if (!existingRegistration || existingRegistration.deletedAt) {
     const error = new Error("Pendaftaran sidang tidak ditemukan");
     error.statusCode = 404;
+    throw error;
+  }
+
+  if (existingRegistration.isDraft) {
+    const error = new Error(
+      "Pendaftaran sidang yang masih berstatus draft tidak dapat diedit oleh admin",
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+
+  if (existingRegistration.isEdit != null) {
+    const error = new Error(
+      "Pendaftaran sidang sedang dalam masa izin edit mahasiswa dan tidak dapat diedit oleh admin",
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const isAlreadyApproved =
+    existingRegistration.sidangPeriodId != null ||
+    ["Pendaftaran Diterima", "Siap Sidang", "Selesai Sidang"].includes(
+      existingRegistration.status,
+    );
+  if (isAlreadyApproved) {
+    const error = new Error(
+      "Pendaftaran sidang yang sudah disetujui (approve) tidak dapat diedit oleh admin",
+    );
+    error.statusCode = 400;
     throw error;
   }
 
@@ -732,29 +761,11 @@ export const editSidangRegistrationByAdmin = async (id, body, req) => {
     sktaExpDate,
     judulTugasAkhirIndonesia,
     judulTugasAkhirInggris,
-    mahasiswaId,
     dosenPembimbing1Id,
     dosenPembimbing2Id,
   } = body;
 
-  let studentForSave;
-  if (mahasiswaId !== undefined && mahasiswaId !== null) {
-    studentForSave = await prisma.mahasiswa.findUnique({
-      where: { id: mahasiswaId },
-      select: { id: true, dosenWaliId: true },
-    });
-    if (!studentForSave) {
-      const error = new Error("Mahasiswa tidak ditemukan");
-      error.statusCode = 404;
-      throw error;
-    }
-    if (!studentForSave.dosenWaliId) {
-      const error = new Error("Mahasiswa belum memiliki dosen wali");
-      error.statusCode = 400;
-      throw error;
-    }
-  }
-
+  let pembimbing1ResearchGroupId;
   for (const [dosenId, label] of [
     [dosenPembimbing1Id, "1"],
     [dosenPembimbing2Id, "2"],
@@ -767,6 +778,9 @@ export const editSidangRegistrationByAdmin = async (id, body, req) => {
         const error = new Error(`Dosen pembimbing ${label} tidak ditemukan`);
         error.statusCode = 404;
         throw error;
+      }
+      if (label === "1") {
+        pembimbing1ResearchGroupId = dosenExists.researchGroupId || null;
       }
     }
   }
@@ -806,12 +820,10 @@ export const editSidangRegistrationByAdmin = async (id, body, req) => {
   if (judulTugasAkhirInggris !== undefined) {
     updateData.judulTugasAkhirInggris = judulTugasAkhirInggris;
   }
-  if (mahasiswaId !== undefined) {
-    updateData.mahasiswaId = mahasiswaId;
-    updateData.dosenWaliId = studentForSave?.dosenWaliId || null;
-  }
   if (dosenPembimbing1Id !== undefined) {
     updateData.dosenPembimbing1Id = dosenPembimbing1Id;
+    updateData.researchGroupId =
+      dosenPembimbing1Id !== null ? pembimbing1ResearchGroupId : null;
   }
   if (dosenPembimbing2Id !== undefined) {
     updateData.dosenPembimbing2Id = dosenPembimbing2Id;

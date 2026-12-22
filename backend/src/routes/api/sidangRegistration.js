@@ -325,10 +325,6 @@ router.post(
  *             type: object
  *             description: Same fields as the draft endpoint, without id
  *             properties:
- *               mahasiswaId:
- *                 type: string
- *                 format: uuid
- *                 description: ID mahasiswa
  *               program:
  *                 type: string
  *                 example: Reguler

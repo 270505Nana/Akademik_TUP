@@ -333,9 +333,6 @@ router.post(
  *           schema:
  *             type: object
  *             properties:
- *               mahasiswaId:
- *                 type: string
- *                 format: uuid
  *               program:
  *                 type: string
  *                 example: Reguler
