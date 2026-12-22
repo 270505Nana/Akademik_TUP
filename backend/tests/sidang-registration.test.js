@@ -666,4 +666,135 @@ describe("Sidang Registration - Endpoint Cek Kelompok Capstone", () => {
       expect(res.body.data.isDraft).toBe(false);
     });
   });
+
+  describe("Admin Edit Sidang Registration (PUT /api/sidang-registrations/:id/admin-edit)", () => {
+    beforeEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("berhasil mengedit pendaftaran sidang oleh admin sebelum di-approve", async () => {
+      const token = jwt.sign(
+        { id: "admin-uuid", role: "ADMIN", email: "admin@telkomuniversity.ac.id" },
+        JWT_SECRET,
+        { expiresIn: "1h" },
+      );
+
+      vi.spyOn(prisma.sidangRegistration, "findUnique").mockResolvedValue({
+        id: "sid-reg-1",
+        status: "Dalam Proses",
+        isDraft: false,
+        isEdit: null,
+        sidangPeriodId: null,
+        deletedAt: null,
+      });
+
+      const updateSpy = vi
+        .spyOn(prisma.sidangRegistration, "update")
+        .mockResolvedValue({
+          id: "sid-reg-1",
+          status: "Dalam Proses",
+          isDraft: false,
+          program: "Alih Jenjang",
+          ipk: 3.85,
+        });
+
+      const res = await request(app)
+        .put("/api/sidang-registrations/sid-reg-1/admin-edit")
+        .set("Authorization", `Bearer ${token}`)
+        .send({
+          program: "Alih Jenjang",
+          ipk: 3.85,
+        });
+
+      expect(res.status).toBe(200);
+      expect(updateSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "sid-reg-1" },
+          data: expect.objectContaining({
+            program: "Alih Jenjang",
+            ipk: 3.85,
+          }),
+        }),
+      );
+    });
+
+    it("menolak (400) jika mengirim mahasiswaId karena tidak diizinkan diubah", async () => {
+      const token = jwt.sign(
+        { id: "admin-uuid", role: "ADMIN", email: "admin@telkomuniversity.ac.id" },
+        JWT_SECRET,
+        { expiresIn: "1h" },
+      );
+
+      const res = await request(app)
+        .put("/api/sidang-registrations/sid-reg-1/admin-edit")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ mahasiswaId: "mhs-baru-uuid" });
+
+      expect(res.status).toBe(400);
+    });
+
+    it("menolak edit admin jika masih draft, isEdit tidak null, sudah di-approve, atau sudah di-soft delete", async () => {
+      const token = jwt.sign(
+        { id: "admin-uuid", role: "ADMIN", email: "admin@telkomuniversity.ac.id" },
+        JWT_SECRET,
+        { expiresIn: "1h" },
+      );
+
+      vi.spyOn(prisma.sidangRegistration, "findUnique").mockResolvedValueOnce({
+        id: "sid-reg-1",
+        status: "Dalam Proses",
+        isDraft: true,
+        isEdit: null,
+        sidangPeriodId: null,
+        deletedAt: null,
+      });
+      const resDraft = await request(app)
+        .put("/api/sidang-registrations/sid-reg-1/admin-edit")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ ipk: 3.7 });
+      expect(resDraft.status).toBe(400);
+
+      vi.spyOn(prisma.sidangRegistration, "findUnique").mockResolvedValueOnce({
+        id: "sid-reg-1",
+        status: "Perlu Revisi",
+        isDraft: false,
+        isEdit: new Date("2026-12-30T00:00:00.000Z"),
+        sidangPeriodId: null,
+        deletedAt: null,
+      });
+      const resIsEdit = await request(app)
+        .put("/api/sidang-registrations/sid-reg-1/admin-edit")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ ipk: 3.7 });
+      expect(resIsEdit.status).toBe(400);
+
+      vi.spyOn(prisma.sidangRegistration, "findUnique").mockResolvedValueOnce({
+        id: "sid-reg-1",
+        status: "Pendaftaran Diterima",
+        isDraft: false,
+        isEdit: null,
+        sidangPeriodId: "period-pelaksanaan-1",
+        deletedAt: null,
+      });
+      const resApproved = await request(app)
+        .put("/api/sidang-registrations/sid-reg-1/admin-edit")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ ipk: 3.7 });
+      expect(resApproved.status).toBe(400);
+
+      vi.spyOn(prisma.sidangRegistration, "findUnique").mockResolvedValueOnce({
+        id: "sid-reg-1",
+        status: "Dalam Proses",
+        isDraft: false,
+        isEdit: null,
+        sidangPeriodId: null,
+        deletedAt: new Date(),
+      });
+      const resDeleted = await request(app)
+        .put("/api/sidang-registrations/sid-reg-1/admin-edit")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ ipk: 3.7 });
+      expect(resDeleted.status).toBe(404);
+    });
+  });
 });

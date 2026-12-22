@@ -251,21 +251,6 @@ export const rejectYudisiumSchema = z.object({
  */
 export const adminEditYudisiumSchema = z
   .object({
-    mahasiswaId: z.preprocess(
-      (val) =>
-        val === "" || val === null || val === undefined
-          ? undefined
-          : typeof val === "number"
-            ? String(val)
-            : typeof val === "string"
-              ? val.trim()
-              : val,
-      z
-        .string({ invalid_type_error: "ID mahasiswa tidak valid" })
-        .min(1, "ID mahasiswa tidak valid")
-        .optional()
-        .nullable()
-    ),
     program: z
       .string({ invalid_type_error: "Program harus berupa string" })
       .trim()

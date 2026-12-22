@@ -358,9 +358,6 @@ export const setPengujiSidang = async ({
     throw error;
   }
 
-  const targetPeriod = await resolveTargetPelaksanaanPeriod(sidangPeriodId);
-  validateTglSidangInPeriod(tglSidang, targetPeriod);
-
   // Validasi bentrok jika jadwal sidang sudah ditentukan sebelumnya
   if (registration.tglSidang) {
     const conflictMessage = await checkJadwalConflict({
