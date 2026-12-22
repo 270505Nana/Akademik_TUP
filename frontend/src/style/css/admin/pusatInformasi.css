@@ -806,10 +806,10 @@
 /* Desktop Sidebar Adjustments */
 @media (min-width: 992px) {
   .pi-main-content {
-    margin-left: 240px;
+    margin-left: var(--sidebar-width, 240px);
   }
   .pi-modal-overlay {
-    padding-left: 240px !important;
+    padding-left: var(--sidebar-width, 240px) !important;
   }
 }
 

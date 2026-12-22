@@ -24,7 +24,7 @@ import {
   getFaculties,
   getStudyPrograms,
 } from '../../service/api';
-import '../../style/css/admin/kelolaAdminProdi.css';
+import '../../style/css/admin/kelolaadminprodi.css';
 
 const TELKOM_EMAIL_REGEX = /^[^\s@]+@telkomuniversity\.ac\.id$/i;
 const PHONE_REGEX = /^[0-9+\-\s()]{8,20}$/;

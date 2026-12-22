@@ -12,7 +12,7 @@
   overflow-x: hidden;
   display: flex;
   flex-direction: column;
-  margin-left: 240px;
+  margin-left: var(--sidebar-width, 240px);
   transition: margin-left 0.25s ease;
 }
 
@@ -79,7 +79,7 @@
   width: 100%;
   margin: 0 auto;
   padding: 24px 20px 40px;
-  max-width: min(1300px, calc(100vw - 240px));
+  max-width: min(1300px, calc(100vw - var(--sidebar-width, 240px)));
   box-sizing: border-box;
 }
 

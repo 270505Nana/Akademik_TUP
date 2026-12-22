@@ -537,10 +537,10 @@ const KelolaBerkas = () => {
         }
         @media (min-width: 992px) {
           .sk-main-content {
-            margin-left: 240px;
+            margin-left: var(--sidebar-width, 240px);
           }
           .modal-overlay {
-            padding-left: 240px !important; /* Menyesuaikan posisi tengah modal agar tidak tertutup sidebar */
+            padding-left: var(--sidebar-width, 240px) !important; /* Menyesuaikan posisi tengah modal agar tidak tertutup sidebar */
           }
         }
 

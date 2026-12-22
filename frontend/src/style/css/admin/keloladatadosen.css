@@ -4,7 +4,7 @@
 .dd-main {
   flex: 1; min-width: 0; overflow-x: hidden;
   display: flex; flex-direction: column;
-  margin-left: 240px; transition: margin-left 0.25s ease;
+  margin-left: var(--sidebar-width, 240px); transition: margin-left 0.25s ease;
 }
 @media (max-width: 991.98px) {
   .dd-main { margin-left: 0 !important; }

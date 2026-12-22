@@ -8,7 +8,7 @@
   flex: 1;
   min-width: 0; 
   background: #F4F6FB;
-  margin-left: 240px; 
+  margin-left: var(--sidebar-width, 240px);
   transition: margin-left 0.22s cubic-bezier(0.4, 0, 0.2, 1);
   display: flex;
   flex-direction: column;

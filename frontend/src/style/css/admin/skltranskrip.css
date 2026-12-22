@@ -9,7 +9,7 @@
   flex: 1;
   min-width: 0;
   background: #F4F6FB;
-  margin-left: 240px;
+  margin-left: var(--sidebar-width, 240px);
   padding: 0;
   overflow-x: hidden;
   display: flex;
@@ -18,7 +18,7 @@
 }
 
 #sidebar ~ .sk-main-content {
-  margin-left: 240px;
+  margin-left: var(--sidebar-width, 240px);
   padding: 0;
 }
 
