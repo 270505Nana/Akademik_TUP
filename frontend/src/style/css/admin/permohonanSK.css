@@ -91,6 +91,18 @@ body,
   overflow: visible !important;
 }
 
+/* Header & judul memakai layout bersama (adminPageLayout.css).
+   Isi card tetap diperkecil 0.78 seperti sebelumnya agar filter & tabel tidak berubah. */
+.sk-card-zoom {
+  zoom: 0.78;
+}
+
+@media (max-width: 991.98px) {
+  .sk-card-zoom {
+    zoom: 1;
+  }
+}
+
 /* MOBILE & SPLIT-SCREEN TOPBAR */
 .mobile-menu-bar,
 .sk-mobile-topbar {

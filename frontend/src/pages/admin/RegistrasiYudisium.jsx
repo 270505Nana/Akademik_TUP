@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, ChevronLeft, ChevronRight, Menu, GraduationCap, CheckCircle2, RefreshCw, Loader, ChevronDown, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, GraduationCap, CheckCircle2, RefreshCw, Loader, ChevronDown, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import SidebarAdmin from '../../components/sidebar/SidebarAdmin';
+import AdminPageLayout from '../../components/admin/layout/AdminPageLayout';
 import CustomAlert from '../../components/common/CustomAlert';
 import { useAuth } from '../../context/AuthContext';
 import { getAllYudisiumRegistrations, getYudisiumPeriods, getStudyPrograms } from '../../service/api';
@@ -354,7 +354,6 @@ const SortableHeader = ({ label, field, sort, onSort, style }) => {
 
 const RegistrasiYudisium = () => {
   const { user, logout } = useAuth();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const [registrations,     setRegistrations]     = useState([]);
   const [periodMap,         setPeriodMap]         = useState({});
@@ -628,24 +627,14 @@ const RegistrasiYudisium = () => {
   };
 
   return (
-    <div className="vs-root">
-      <SidebarAdmin isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+    <>
+      <AdminPageLayout title="Verifikasi Yudisium" width="wide">
+            <div>
+              <h2 className="apl-title">Data Pendaftaran Yudisium</h2>
+              <p className="apl-subtitle">Periksa kelengkapan berkas dan tetapkan status pendaftaran yudisium mahasiswa.</p>
+            </div>
 
-      <div className="vs-main">
-        <div className="vs-mobile-bar">
-          <button className="vs-mobile-btn" onClick={() => setSidebarOpen(true)}>
-            <Menu size={20} />
-          </button>
-          <span className="vs-mobile-title">SIMTA</span>
-        </div>
-
-        <div className="vs-page-wrapper">
-          <div className="vs-topbar"><h1>Verifikasi Yudisium</h1></div>
-
-          <div className="vs-content">
-            <h2 className="vs-page-title">Daftar Registrasi Yudisium Mahasiswa</h2>
-
-            <section className="vs-card">
+            <section className="apl-card">
               {/* Filter bar */}
               <div className="vs-filter-bar">
                 <div className="vs-search-wrap">
@@ -690,7 +679,7 @@ const RegistrasiYudisium = () => {
 
               {/* Table */}
               <div className="vs-table-wrap">
-                <table className="vs-table">
+                <table className="vs-table apl-table apl-table--compact">
                   <thead>
                     <tr>
                       <th style={{ width: 44 }}>NO</th>
@@ -820,9 +809,7 @@ const RegistrasiYudisium = () => {
                 </div>
               )}
             </section>
-          </div>
-        </div>
-      </div>
+      </AdminPageLayout>
 
       {/* Alert toast */}
       <AnimatePresence>
@@ -846,7 +833,7 @@ const RegistrasiYudisium = () => {
           />
         )}
       </AnimatePresence>
-    </div>
+    </>
   );
 };
 

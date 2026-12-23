@@ -3,7 +3,6 @@ import {
   Search,
   ChevronLeft,
   ChevronRight,
-  Menu,
   Upload,
   FileText,
   X,
@@ -17,7 +16,7 @@ import {
   User,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import SidebarAdmin from '../../sidebar/SidebarAdmin';
+import AdminPageLayout from '../layout/AdminPageLayout';
 import CustomAlert from '../../common/CustomAlert';
 import {
   getStudyPrograms,
@@ -127,8 +126,8 @@ const findActiveOrLatestPeriod = (periods = []) => {
 const DocUploadManager = ({
   docType = 'SKL',
   pageTitle = 'Upload SKL Mahasiswa',
+  pageDescription = '',
 }) => {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const [students, setStudents] = useState([]);
   const [loadingStudents, setLoadingStudents] = useState(false);
@@ -501,34 +500,18 @@ const DocUploadManager = ({
   };
 
   return (
-    <div className="sk-page-root">
-      <SidebarAdmin
-        isOpen={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-        onShowToast={(msg, _icon, type) => showAlert(type || 'success', 'Info', msg)}
-      />
+    <>
+      <AdminPageLayout title="Layanan Upload Dokumen" width="full">
+            <div>
+              <h2 className="apl-title">{pageTitle}</h2>
+              {pageDescription && <p className="apl-subtitle">{pageDescription}</p>}
+            </div>
 
-      <div className="sk-main-content">
-        <div className="mobile-menu-bar">
-          <button className="mobile-menu-btn" onClick={() => setSidebarOpen(true)}>
-            <Menu size={20} />
-          </button>
-          <span className="mobile-menu-title">SIMTA</span>
-        </div>
-
-        <div className="page-wrapper" style={{ minWidth: 0, width: '100%', overflowX: 'auto', margin: 0, padding: 0, zoom: 0.9 }}>
-          <div className="top-bar-red" style={{ overflow: 'hidden', margin: 0 }}>
-            <h1 style={{ margin: 0 }}>Manajemen Dokumen</h1>
-          </div>
-
-          <div className="content-container">
-            <h2 className="page-title">{pageTitle}</h2>
-
-            <section className="card-main">
+            <section className="apl-card" style={{ overflow: 'visible' }}>
               <div className="card-body" style={{ paddingBottom: 0 }}>
                 <div className="sk-filter-bar">
                   <div className="sk-search-wrap">
-                    <span className="sk-search-icon"><Search size={15} /></span>
+                    <span className="sk-search-icon"><Search size={14} /></span>
                     <input
                       type="text"
                       className="sk-search-input"
@@ -561,7 +544,7 @@ const DocUploadManager = ({
                       >
                         <span>{filterProdi || 'Semua Prodi'}</span>
                         <ChevronDown
-                          size={14}
+                          size={13}
                           style={{
                             transform: prodiDropdownOpen ? 'rotate(180deg)' : 'none',
                             transition: 'transform 0.15s',
@@ -583,7 +566,7 @@ const DocUploadManager = ({
                               onClick={() => { setFilterProdi(''); setProdiDropdownOpen(false); }}
                             >
                               <span>Semua Prodi</span>
-                              {!filterProdi && <Check size={14} />}
+                              {!filterProdi && <Check size={13} />}
                             </div>
                             {prodiList.map((p) => (
                               <div
@@ -592,7 +575,7 @@ const DocUploadManager = ({
                                 onClick={() => { setFilterProdi(p.name); setProdiDropdownOpen(false); }}
                               >
                                 <span>{p.name}</span>
-                                {filterProdi === p.name && <Check size={14} />}
+                                {filterProdi === p.name && <Check size={13} />}
                               </div>
                             ))}
                           </motion.div>
@@ -619,7 +602,7 @@ const DocUploadManager = ({
                           </span>
                         )}
                         <ChevronDown
-                          size={14}
+                          size={13}
                           style={{
                             transform: periodeDropdownOpen ? 'rotate(180deg)' : 'none',
                             transition: 'transform 0.15s',
@@ -642,7 +625,7 @@ const DocUploadManager = ({
                               onClick={() => handleSelectPeriode('')}
                             >
                               <span>Semua Periode</span>
-                              {!filterPeriodeId && <Check size={14} />}
+                              {!filterPeriodeId && <Check size={13} />}
                             </div>
                             {periodeList.length === 0 ? (
                               <div className="sk-prodi-dropdown-option" style={{ opacity: 0.7, cursor: 'default' }}>
@@ -658,7 +641,7 @@ const DocUploadManager = ({
                                     onClick={() => handleSelectPeriode(p.id)}
                                   >
                                     <span>{formatPeriodName(p)}</span>
-                                    {filterPeriodeId === p.id && <Check size={14} />}
+                                    {filterPeriodeId === p.id && <Check size={13} />}
                                   </div>
                                 );
                               })
@@ -676,7 +659,7 @@ const DocUploadManager = ({
                       disabled={loadingPeriods}
                       title="Refresh periode yudisium"
                     >
-                      <RefreshCw size={13} style={{ animation: loadingPeriods ? 'spin 1s linear infinite' : 'none' }} />
+                      <RefreshCw size={12} style={{ animation: loadingPeriods ? 'spin 1s linear infinite' : 'none' }} />
                     </button>
                   </div>
 
@@ -688,7 +671,7 @@ const DocUploadManager = ({
 
               {/* Tabel mahasiswa */}
               <div className="sk-table-wrap">
-                <table className="sk-table sk-doc-table">
+                <table className="sk-table sk-doc-table apl-table">
                   <colgroup>
                     <col className="col-no" />
                     <col className="col-mhs" />
@@ -721,14 +704,14 @@ const DocUploadManager = ({
                         <td colSpan={7} className="sk-empty-wrap">
                           <div className="sk-empty-state">
                             <div className="sk-empty-icon">
-                              <FileText size={28} />
+                              <FileText size={25} />
                             </div>
                             <p>
                               {search || filterStatus || filterProdi
                                 ? 'Tidak ada data yang cocok dengan filter atau pencarian.'
                                 : periodeList.length === 0
                                   ? 'Belum ada periode yudisium yang dibuat.'
-                                  : 'Belum ada mahasiswa yang dinyatakan lulus yudisium (hasil sidang ditetapkan) pada periode ini.'}
+                                  : 'Belum ada mahasiswa yang dinyatakan lulus yudisium pada periode ini.'}
                             </p>
                           </div>
                         </td>
@@ -744,7 +727,7 @@ const DocUploadManager = ({
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: idx * 0.02 }}
                           >
-                            <td className="text-center" style={{ fontSize: 12, fontWeight: 700, color: '#6B7280' }}>
+                            <td className="text-center" style={{ fontSize: 11, fontWeight: 700, color: '#6B7280' }}>
                               {rowNum}
                             </td>
                             <td>
@@ -775,14 +758,14 @@ const DocUploadManager = ({
                                     className="btn-lihat-doc"
                                     onClick={() => openViewModal(student)}
                                   >
-                                    <Eye size={12} /> Lihat
+                                    <Eye size={11} /> Lihat
                                   </button>
                                   <button
                                     className="btn-edit-doc"
                                     onClick={() => openUploadModal(student, 'edit')}
                                     title={`Edit ${docType}`}
                                   >
-                                    <Edit3 size={12} /> Edit
+                                    <Edit3 size={11} /> Edit
                                   </button>
                                 </div>
                               ) : (
@@ -818,7 +801,7 @@ const DocUploadManager = ({
                       disabled={currentPage === 1}
                       onClick={() => setCurrentPage((p) => p - 1)}
                     >
-                      <ChevronLeft size={14} />
+                      <ChevronLeft size={13} />
                     </button>
                     {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
                       <button
@@ -834,15 +817,13 @@ const DocUploadManager = ({
                       disabled={currentPage === totalPages}
                       onClick={() => setCurrentPage((p) => p + 1)}
                     >
-                      <ChevronRight size={14} />
+                      <ChevronRight size={13} />
                     </button>
                   </div>
                 </div>
               )}
             </section>
-          </div>
-        </div>
-      </div>
+      </AdminPageLayout>
 
       {/* UPLOAD / EDIT MODAL */}
       <AnimatePresence>
@@ -1115,7 +1096,7 @@ const DocUploadManager = ({
           </div>
         )}
       </AnimatePresence>
-    </div>
+    </>
   );
 };
 

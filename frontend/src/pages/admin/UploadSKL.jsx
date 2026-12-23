@@ -4,7 +4,8 @@ import DocUploadManager from '../../components/admin/skl/DocUploadManager';
 const UploadSKL = () => (
   <DocUploadManager
     docType="SKL"
-    pageTitle="Upload SKL Mahasiswa"
+    pageTitle="Unggah Surat Keterangan Lulus (SKL)"
+    pageDescription="Unggah dan kelola dokumen SKL mahasiswa yang telah dinyatakan lulus."
   />
 );
 

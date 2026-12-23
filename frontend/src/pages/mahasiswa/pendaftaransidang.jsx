@@ -778,17 +778,42 @@ function PendaftaranSidangContent() {
       }
 
       return (
-        <div className="info-banner" style={{ marginBottom: "24px", background: "#F0FDF4", borderColor: "#BBF7D0" }}>
-          <div className="banner-icon-container" style={{ background: "#DCFCE7" }}>
-            <CheckCircle2 color="#16A34A" size={24} />
-          </div>
-          <div className="banner-content">
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" }}>
-              <h4 style={{ color: "#166534", margin: 0, fontSize: "16px", fontWeight: 800 }}>Pendaftaran Sidang Disetujui</h4>
-              <span style={{ background: "#DCFCE7", color: "#166534", fontSize: "10px", fontWeight: 800, padding: "2px 8px", borderRadius: "4px" }}>DISETUJUI</span>
+        <div className="info-banner" style={{ marginBottom: "24px", background: "#F0FDF4", borderColor: "#BBF7D0", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "16px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px", flex: "1 1 320px", minWidth: 0 }}>
+            <div className="banner-icon-container" style={{ background: "#DCFCE7", flexShrink: 0 }}>
+              <CheckCircle2 color="#16A34A" size={24} />
             </div>
-            <p style={{ color: "#15803D", margin: 0, fontSize: "13px" }}>Selamat! Pendaftaran sidang telah diverifikasi dan disetujui oleh admin akademik.</p>
+            <div className="banner-content">
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" }}>
+                <h4 style={{ color: "#166534", margin: 0, fontSize: "16px", fontWeight: 800 }}>Pendaftaran Sidang Disetujui</h4>
+                <span style={{ background: "#DCFCE7", color: "#166534", fontSize: "10px", fontWeight: 800, padding: "2px 8px", borderRadius: "4px" }}>DISETUJUI</span>
+              </div>
+              <p style={{ color: "#15803D", margin: 0, fontSize: "13px" }}>Selamat! Pendaftaran sidang telah diverifikasi dan disetujui oleh admin akademik.</p>
+            </div>
           </div>
+          <a
+            className="contact-person-badge"
+            href="https://wa.me/6285117001281"
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              background: "#C0182A",
+              color: "#fff",
+              padding: "10px 16px",
+              borderRadius: "8px",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "8px",
+              fontSize: "12px",
+              fontWeight: 700,
+              textDecoration: "none",
+              whiteSpace: "nowrap",
+              flexShrink: 0,
+            }}
+          >
+            <Mail size={15} />
+            <span>Contact Person : Helpdesk Layanan Sidang-Yudisium TUP</span>
+          </a>
         </div>
       );
     }

@@ -399,6 +399,12 @@ export const getSidangRegistrationByStudentId = async (studentId) => {
   }
 };
 
+// Mahasiswa menandai info jadwal sidang sudah dibaca
+export const markInfoPenjadwalanRead = async (sidangRegistrationId) => {
+  const response = await api.patch(`/api/penjadwalan-sidang/${sidangRegistrationId}/toggle-read-info-penjadwalan`);
+  return response.data?.data ?? response.data;
+};
+
 export const saveSidangRegistration = async (payload) => {
   const response = await api.post("/api/sidang-registrations/", payload);
   return response.data?.data ?? response.data;
@@ -612,6 +618,12 @@ export const setJadwalSidangAdmin = async (id, payload) => {
 
 export const setJadwalSidangBatchAdmin = async (payload) => {
   const response = await api.put(`/api/penjadwalan-sidang/set-jadwal/batch`, payload);
+  return response.data;
+};
+
+// Admin mengatur penguji sekaligus tanggal & ruangan
+export const setPengujiJadwalSidangAdmin = async (id, payload) => {
+  const response = await api.put(`/api/penjadwalan-sidang/${id}/set-penguji-jadwal`, payload);
   return response.data;
 };
 

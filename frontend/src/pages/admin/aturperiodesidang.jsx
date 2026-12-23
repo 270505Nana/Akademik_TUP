@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ClipboardList, Save, Edit3, LayoutPanelLeft, Menu, X, RefreshCw, Calendar, Clock, AlertTriangle, Eye, Plus, Search } from 'lucide-react';
+import { ClipboardList, Save, Edit3, LayoutPanelLeft, X, RefreshCw, Calendar, Clock, AlertTriangle, Eye, Plus, Search } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
-import SidebarAdmin from '../../components/sidebar/SidebarAdmin';
+import AdminPageLayout from '../../components/admin/layout/AdminPageLayout';
 import CustomAlert  from '../../components/common/CustomAlert';
 import { getSidangPeriods, createSidangPeriod, updateSidangPeriod } from '../../service/api';
 import '../../style/css/admin/aturperiode.css';
@@ -102,7 +102,6 @@ const getDisplayPeriodName = (group) => {
 
 const AturPeriodeSidang = () => {
   const navigate = useNavigate();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [periods,     setPeriods]     = useState([]);
   const [loading,     setLoading]     = useState(true);
   const [submitting,  setSubmitting]  = useState(false);
@@ -402,30 +401,19 @@ const AturPeriodeSidang = () => {
   const availableGroupsForSidang = groupedPeriods.filter(g => g.pendaftaran && !g.sidang);
 
   return (
-    <div className="aps-page-root">
-      <SidebarAdmin isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-
-      <div className="aps-main-content">
-        <div className="aps-mobile-bar">
-          <button onClick={() => setSidebarOpen(true)} className="aps-mobile-menu-btn"><Menu size={24} /></button>
-          <span className="aps-mobile-brand">SIMTA</span>
-        </div>
-
-        <div className="aps-zoom-wrapper">
-          <div className="aps-top-bar-red">
-            <h1>Kelola Periode Sidang</h1>
-          </div>
-
-          <div className="aps-content-container">
-            <div className="aps-header-row">
-              <div className="aps-header-title">
-                <h2>Atur Periode & Jadwal Sidang</h2>
-                <p>Konfigurasi terpadu masa pendaftaran mahasiswa dan pelaksanaan sidang.</p>
+    <>
+      <AdminPageLayout title="Kelola Periode Sidang" width="full">
+            <div className="apl-header-row">
+              <div>
+                <h2 className="apl-title">Atur Periode & Jadwal Sidang</h2>
+                <p className="apl-subtitle">Konfigurasi terpadu masa pendaftaran mahasiswa dan pelaksanaan sidang.</p>
               </div>
-              <button className="aps-btn-add" onClick={() => setIsCreateModalOpen(true)}>
-                <Plus size={18} /> Tambah Periode Baru
+              <button className="apl-btn-primary" onClick={() => setIsCreateModalOpen(true)}>
+                <Plus size={14} /> Tambah Periode Baru
               </button>
             </div>
+
+            <div className="aps-zoom-content">
 
             {activeGroup && (
               <div className="aps-dashboard-grid">
@@ -574,9 +562,8 @@ const AturPeriodeSidang = () => {
                 </table>
               </div>
             )}
-          </div>
-        </div>
-      </div>
+            </div>
+      </AdminPageLayout>
 
       {/* MODAL CREATE */}
       <AnimatePresence>
@@ -732,7 +719,7 @@ const AturPeriodeSidang = () => {
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </>
   );
 };
 

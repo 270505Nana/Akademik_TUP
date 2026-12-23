@@ -371,9 +371,51 @@
 }
 
 .ps-btn-lock.unlocked {
+  background: #FFFFFF;
+  color: #16A34A;
+  border-color: #BBF7D0;
+}
+
+/* Terkunci karena periode dipublikasikan: tidak bisa dibuka per baris */
+.ps-btn-lock.published {
   background: #F1F5F9;
-  color: #64748B;
-  border-color: #E2E8F0;
+  color: #475569;
+  border-color: #CBD5E1;
+}
+
+/* Animasi saat status kunci berubah */
+.ps-lock-icon {
+  display: inline-flex;
+  animation: ps-lock-pop 0.28s ease-out;
+}
+
+@keyframes ps-lock-pop {
+  0% { transform: scale(0.6) rotate(-12deg); opacity: 0.4; }
+  60% { transform: scale(1.15) rotate(4deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ps-lock-icon { animation: none; }
+}
+
+.ps-published-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #475569;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 6px;
+}
+
+.ps-published-note svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
 }
 
 .ps-btn-lock:hover:not(:disabled) {
@@ -384,6 +426,10 @@
 .ps-btn-lock:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.ps-btn-lock.published:disabled {
+  opacity: 1;
 }
 
 .ps-btn-edit {
@@ -580,16 +626,16 @@
 
 /* ── Tabel penjadwalan admin: lebar kolom & kolom Aksi tetap terlihat ── */
 .ps-jadwal-admin .ps-table {
-  min-width: 1260px;
+  min-width: 1190px;
 }
-.ps-jadwal-admin .col-no { width: 44px; }
-.ps-jadwal-admin .col-mhs { width: 180px; }
-.ps-jadwal-admin .col-pembimbing { width: 160px; }
-.ps-jadwal-admin .col-penguji { width: 150px; }
-.ps-jadwal-admin .col-tanggal { width: 140px; }
-.ps-jadwal-admin .col-waktu { width: 100px; }
-.ps-jadwal-admin .col-ruang { width: 160px; }
-.ps-jadwal-admin .col-nota { width: 140px; min-width: 0; }
+.ps-jadwal-admin .col-no { width: 40px; }
+.ps-jadwal-admin .col-mhs { width: 160px; }
+.ps-jadwal-admin .col-pembimbing { width: 150px; }
+.ps-jadwal-admin .col-penguji { width: 130px; }
+.ps-jadwal-admin .col-tanggal { width: 124px; }
+.ps-jadwal-admin .col-waktu { width: 90px; }
+.ps-jadwal-admin .col-ruang { width: 150px; }
+.ps-jadwal-admin .col-nota { width: 120px; min-width: 0; }
 .ps-jadwal-admin .col-aksi { width: 96px; }
 
 .ps-jadwal-admin .ps-table th,
@@ -600,6 +646,8 @@
 
 .ps-jadwal-admin .ps-table td {
   vertical-align: middle;
+  padding-left: 6px;
+  padding-right: 6px;
 }
 
 /* Input tanggal/waktu/ruangan: tinggi seragam */
@@ -622,7 +670,7 @@
   z-index: 1;
   box-shadow: -6px 0 8px -6px rgba(15, 23, 42, 0.12);
 }
-.ps-jadwal-admin .ps-table th:last-child { background: #F8FAFC; }
+.ps-jadwal-admin .ps-table th:last-child { background: #fafbfc; }
 .ps-jadwal-admin .ps-table td:last-child { background: #FFFFFF; }
 .ps-jadwal-admin .ps-table tbody tr:hover td:last-child { background: #F8FAFC; }
 .ps-jadwal-admin .ps-table tbody tr.is-editing td:last-child { background: #FFF1F2; }

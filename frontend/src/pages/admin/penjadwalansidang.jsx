@@ -1,12 +1,12 @@
 import '../../style/css/admin/penjadwalansidang.css';
 import React, { useState, useEffect, useRef } from 'react';
 import { 
-  Search, Filter, Lock, Unlock, Menu,
+  Search, Filter, Lock, Unlock,
   ChevronLeft, ChevronRight, Save, AlertTriangle, RotateCcw, Settings,
   Upload, FileText, Paperclip, Eye, Edit, Download, Send, EyeOff, Calendar
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import SidebarAdmin from '../../components/sidebar/SidebarAdmin';
+import AdminPageLayout from '../../components/admin/layout/AdminPageLayout';
 import CustomAlert from '../../components/common/CustomAlert';
 import KelolaRuanganModal from '../../components/admin/sidang/KelolaRuanganModal'; 
 
@@ -16,6 +16,8 @@ import {
   getAllRuangan, 
   setJadwalSidangAdmin, 
   setJadwalSidangBatchAdmin,
+  setPengujiJadwalSidangAdmin,
+  getPengujiOptions,
   toggleLockJadwalAdmin,
   uploadNotaDinas,
   exportJadwalSidangAdmin,
@@ -203,19 +205,31 @@ const AksiCell = ({ item, isEdited, isLocked, isUploading, onSave, onCancel, onT
       </button>
       <button
         onClick={() => onToggleLock(item)}
-        disabled={!item.isLocked && item.statusPenjadwalan !== 'Siap Sidang'} 
-        className={`ps-btn-lock ${isLocked ? 'locked' : 'unlocked'}`}
-        title={isLocked ? "Terbuka untuk diubah" : "Kunci dari perubahan"}
+        // Periode dipublikasikan: semua baris terkunci
+        disabled={item.isPublished || (!item.isLocked && item.statusPenjadwalan !== 'Siap Sidang')}
+        className={`ps-btn-lock ${item.isPublished ? 'published' : isLocked ? 'locked' : 'unlocked'}`}
+        title={
+          item.isPublished
+            ? 'Terkunci karena jadwal periode ini sudah dipublikasikan. Batalkan publikasi untuk mengubah.'
+            : isLocked
+              ? 'Terkunci. Klik untuk membuka kunci'
+              : item.statusPenjadwalan !== 'Siap Sidang'
+                ? 'Lengkapi penguji, tanggal, dan ruangan sebelum mengunci'
+                : 'Terbuka. Klik untuk mengunci jadwal'
+        }
+        aria-label={isLocked ? 'Jadwal terkunci' : 'Jadwal terbuka'}
+        aria-pressed={isLocked}
       >
-        {isLocked ? <Lock size={14} /> : <Unlock size={14} />}
+        {/* key berganti agar animasi ikon diputar ulang */}
+        <span key={isLocked ? 'lock' : 'unlock'} className="ps-lock-icon">
+          {isLocked ? <Lock size={14} /> : <Unlock size={14} />}
+        </span>
       </button>
     </div>
   );
 };
 
 export default function PenjadwalanSidang() {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [isDesktopCollapsed, setIsDesktopCollapsed] = useState(false);
 
   const [alert, setAlert] = useState({ show: false, type: '', title: '', message: '' });
   
@@ -224,6 +238,7 @@ export default function PenjadwalanSidang() {
   const [loading, setLoading] = useState(false);
   
   const [ruanganList, setRuanganList] = useState([]);
+  const [dosenList, setDosenList] = useState([]);
   const [prodiList, setProdiList] = useState([]);
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -248,14 +263,6 @@ export default function PenjadwalanSidang() {
     setTimeout(() => setAlert(p => ({ ...p, show: false })), 4000);
   };
 
-  const handleToggleSidebar = () => {
-    if (window.innerWidth >= 992) {
-      setIsDesktopCollapsed(!isDesktopCollapsed);
-    } else {
-      setSidebarOpen(true);
-    }
-  };
-
   useEffect(() => {
     const handleBeforeUnload = (e) => {
       if (Object.keys(drafts).length > 0) {
@@ -275,6 +282,9 @@ export default function PenjadwalanSidang() {
   const fetchDropdownData = async () => {
     getStudyPrograms().then(res => setProdiList(Array.isArray(res) ? res : []));
     getAllRuangan().then(res => setRuanganList(Array.isArray(res) ? res : (res?.data || [])));
+    getPengujiOptions()
+      .then(list => setDosenList([...list].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'id'))))
+      .catch(() => setDosenList([]));
   };
 
   useEffect(() => {
@@ -370,29 +380,52 @@ export default function PenjadwalanSidang() {
     });
   };
 
-  const handleSaveRow = async (id) => {
-    const draft = drafts[id];
+  const resolveRow = (id) => {
+    const draft = drafts[id] || {};
     const original = data.find(d => d.id === id);
     const origDT = formatLocal(original.tglSidang);
-    
-    const tgl = draft?.tanggal !== undefined ? draft.tanggal : origDT.date;
-    const wkt = draft?.waktu !== undefined ? draft.waktu : origDT.time;
-    const ruangId = draft?.ruanganSidangId !== undefined ? draft.ruanganSidangId : original.ruanganSidang?.id;
+    const pick = (key, fallback) => (draft[key] !== undefined ? draft[key] : fallback);
+    const penguji1Id = pick('dosenPenguji1Id', original.dosenPenguji1?.id || '');
+    const penguji2Id = pick('dosenPenguji2Id', original.dosenPenguji2?.id || '');
+    return {
+      id,
+      tglSidang: getISO(pick('tanggal', origDT.date), pick('waktu', origDT.time)),
+      ruanganSidangId: pick('ruanganSidangId', original.ruanganSidang?.id),
+      dosenPenguji1Id: penguji1Id,
+      dosenPenguji2Id: penguji2Id,
+      // Penguji diubah admin -> simpan lewat set-penguji-jadwal
+      pengujiChanged: penguji1Id !== (original.dosenPenguji1?.id || '') || penguji2Id !== (original.dosenPenguji2?.id || ''),
+    };
+  };
 
-    if (!tgl || !wkt || !ruangId) {
-      showAlert('error', 'Validasi Gagal', 'Tanggal, Waktu, dan Ruangan harus diisi lengkap!');
-      return;
-    }
+  const validateRow = (row) => {
+    if (!row.tglSidang || !row.ruanganSidangId) return 'Tanggal, Waktu, dan Ruangan harus diisi lengkap!';
+    if (!row.dosenPenguji1Id || !row.dosenPenguji2Id) return 'Dosen Penguji 1 dan Penguji 2 harus diisi.';
+    if (row.dosenPenguji1Id === row.dosenPenguji2Id) return 'Dosen Penguji 1 dan Penguji 2 tidak boleh sama.';
+    if (!isTglInPeriod(row.tglSidang, jadwalPeriod)) return buildPeriodRangeMessage(jadwalPeriod);
+    return null;
+  };
 
-    const tglSidangISO = getISO(tgl, wkt);
-    if (!isTglInPeriod(tglSidangISO, jadwalPeriod)) {
-      showAlert('error', 'Tanggal Di Luar Periode', buildPeriodRangeMessage(jadwalPeriod));
+  const saveRowRequest = (row) => (row.pengujiChanged
+    ? setPengujiJadwalSidangAdmin(row.id, {
+        dosenPenguji1Id: row.dosenPenguji1Id,
+        dosenPenguji2Id: row.dosenPenguji2Id,
+        tglSidang: row.tglSidang,
+        ruanganSidangId: row.ruanganSidangId,
+      })
+    : setJadwalSidangAdmin(row.id, { tglSidang: row.tglSidang, ruanganSidangId: row.ruanganSidangId }));
+
+  const handleSaveRow = async (id) => {
+    const row = resolveRow(id);
+    const invalid = validateRow(row);
+    if (invalid) {
+      showAlert('error', 'Validasi Gagal', invalid);
       return;
     }
 
     try {
-      await setJadwalSidangAdmin(id, { tglSidang: tglSidangISO, ruanganSidangId: ruangId });
-      showAlert('success', 'Tersimpan', 'Jadwal sidang berhasil disimpan.');
+      await saveRowRequest(row);
+      showAlert('success', 'Tersimpan', row.pengujiChanged ? 'Dosen penguji dan jadwal sidang berhasil disimpan.' : 'Jadwal sidang berhasil disimpan.');
       handleCancelRow(id);
       fetchData(pagination.page);
     } catch (error) {
@@ -401,46 +434,50 @@ export default function PenjadwalanSidang() {
   };
 
   const handleBatchSave = async () => {
-    const payload = Object.keys(drafts).map(id => {
-      const draft = drafts[id];
-      const original = data.find(d => d.id === id);
-      const origDT = formatLocal(original.tglSidang);
-      
-      const tgl = draft.tanggal !== undefined ? draft.tanggal : origDT.date;
-      const wkt = draft.waktu !== undefined ? draft.waktu : origDT.time;
-      const ruangId = draft.ruanganSidangId !== undefined ? draft.ruanganSidangId : original.ruanganSidang?.id;
+    const rows = Object.keys(drafts).map(resolveRow);
 
-      return { id, tglSidang: getISO(tgl, wkt), ruanganSidangId: ruangId };
-    });
-
-    if (payload.some(p => !p.tglSidang || !p.ruanganSidangId)) {
-      showAlert('error', 'Validasi Gagal', 'Harap lengkapi semua baris yang diedit sebelum menyimpan massal.');
+    const invalidCount = rows.filter(r => validateRow(r)).length;
+    if (invalidCount > 0) {
+      const firstMessage = validateRow(rows.find(r => validateRow(r)));
+      showAlert('error', 'Validasi Gagal', `${invalidCount} baris belum valid. ${firstMessage}`);
       return;
     }
 
-    const outOfRange = payload.filter(p => !isTglInPeriod(p.tglSidang, jadwalPeriod)).length;
-    if (outOfRange > 0) {
-      showAlert('error', 'Tanggal Di Luar Periode', `${outOfRange} baris memiliki tanggal di luar periode. ${buildPeriodRangeMessage(jadwalPeriod)}`);
-      return;
+    // Penguji tidak punya endpoint batch, jadi disimpan satu per satu
+    const withPenguji = rows.filter(r => r.pengujiChanged);
+    const jadwalOnly = rows.filter(r => !r.pengujiChanged);
+    const failed = [];
+
+    for (const row of withPenguji) {
+      try {
+        await saveRowRequest(row);
+      } catch (error) {
+        failed.push({ id: row.id, message: getSaveErrorMessage(error, 'Gagal menyimpan penguji dan jadwal.') });
+      }
+    }
+    if (jadwalOnly.length > 0) {
+      try {
+        await setJadwalSidangBatchAdmin(jadwalOnly.map(({ id, tglSidang, ruanganSidangId }) => ({ id, tglSidang, ruanganSidangId })));
+      } catch (error) {
+        const message = getSaveErrorMessage(error, 'Terjadi kesalahan saat menyimpan data massal.');
+        jadwalOnly.forEach(r => failed.push({ id: r.id, message }));
+      }
     }
 
-    try {
-      await setJadwalSidangBatchAdmin(payload);
-      showAlert('success', 'Berhasil', `${payload.length} jadwal berhasil disimpan massal.`);
+    const savedCount = rows.length - failed.length;
+    if (failed.length === 0) {
+      showAlert('success', 'Berhasil', `${savedCount} data penjadwalan berhasil disimpan.`);
       setDrafts({});
       fetchData(pagination.page);
-    } catch (error) {
-      showAlert('error', 'Gagal', getSaveErrorMessage(error, 'Terjadi kesalahan saat menyimpan data massal.'));
+      return;
     }
-  };
-
-  const handleToggleLock = async (id) => {
-    try {
-      await toggleLockJadwalAdmin(id);
-      showAlert('success', 'Berhasil', 'Status kunci jadwal berhasil diubah.');
-      fetchData(pagination.page);
-    } catch (error) {
-      showAlert('error', 'Gagal', 'Gagal mengubah status kunci.');
+    // Draf yang gagal dipertahankan
+    const failedIds = new Set(failed.map(f => f.id));
+    const keptDrafts = Object.fromEntries(Object.entries(drafts).filter(([id]) => failedIds.has(id)));
+    showAlert('error', 'Sebagian Gagal', `${savedCount} tersimpan, ${failed.length} gagal. ${failed[0].message}`);
+    if (savedCount > 0) {
+      await fetchData(pagination.page);
+      setDrafts(keptDrafts);
     }
   };
 
@@ -587,23 +624,14 @@ export default function PenjadwalanSidang() {
   const draftCount = Object.keys(drafts).length;
 
   return (
-    <div className={`ps-page-root ${isDesktopCollapsed ? 'desktop-collapsed' : ''}`}>
-      <SidebarAdmin isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-      
-      <div className="ps-main-content">
-        <header className="ps-topbar">
-          <button className="ps-toggle-btn" onClick={handleToggleSidebar}>
-            <Menu size={20} />
-          </button>
-          <h1 className="ps-topbar-title">Penjadwalan Sidang</h1>
-        </header>
-
-        <div className="ps-page-wrapper">
-          <div className="ps-content-container">
-            
+    <>
+      <AdminPageLayout title="Penjadwalan Sidang" width="full">
             {/* BAGIAN HEADER HALAMAN */}
-            <div className="ps-header-info" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-              <p className="ps-subtitle" style={{ flex: '1 1 320px' }}>Tentukan dosen penguji, tanggal, dan ruangan sesi sidang mahasiswa secara massal maupun individu.</p>
+            <div className="apl-header-row">
+              <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+                <h2 className="apl-title">Penjadwalan Sidang</h2>
+                <p className="apl-subtitle">Tentukan dosen penguji, tanggal, dan ruangan sesi sidang mahasiswa secara massal maupun individu.</p>
+              </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, flexWrap: 'wrap' }}>
                 {/* TOMBOL EXPORT (zip: jadwal sidang + data user) */}
@@ -628,8 +656,8 @@ export default function PenjadwalanSidang() {
 
             {/* PANEL PUBLIKASI JADWAL PER PERIODE PELAKSANAAN */}
             <div
-              className="ps-card-main"
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', padding: '14px 16px', marginBottom: '16px', overflow: 'visible' }}
+              className="apl-card"
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', padding: '14px 16px', overflow: 'visible' }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: '1 1 320px' }}>
                 <div style={{ width: 36, height: 36, borderRadius: 8, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: activePeriod?.isPublished ? '#F0FDF4' : '#FEF2F2' }}>
@@ -686,7 +714,7 @@ export default function PenjadwalanSidang() {
               </div>
             </div>
 
-            <section className="ps-card-main">
+            <section className="apl-card">
               <div className="ps-card-body">
                 
                 {/* TOOLBAR */}
@@ -723,11 +751,21 @@ export default function PenjadwalanSidang() {
                   )}
                 </div>
 
+                {activePeriod?.isPublished && (
+                  <div className="ps-published-note" role="status">
+                    <Lock size={14} />
+                    <span>
+                      Jadwal periode ini sudah dipublikasikan, sehingga semua baris terkunci. Untuk mengubah penguji, tanggal, atau ruangan,
+                      klik <strong>Batalkan Publikasi</strong> terlebih dahulu.
+                    </span>
+                  </div>
+                )}
+
                 <div className="ps-table-divider" />
                 
                 {/* TABEL */}
                 <div className="ps-table-wrap ps-jadwal-admin">
-                  <table className="ps-table">
+                  <table className="ps-table apl-table apl-table--compact">
                     <thead>
                       <tr>
                         <th className="col-no text-center">No</th>
@@ -749,7 +787,6 @@ export default function PenjadwalanSidang() {
                         <tr><td colSpan="10" className="text-center ps-py-6">Tidak ada data ditemukan.</td></tr>
                       ) : (
                         data.map((item, idx) => {
-                          const isPengujiLengkap = item.dosenPenguji1 && item.dosenPenguji2;
                           const isLocked = item.isLocked;
                           const rowDraft = drafts[item.id];
                           const isEdited = rowDraft !== undefined;
@@ -758,8 +795,11 @@ export default function PenjadwalanSidang() {
                           const valTanggal = rowDraft?.tanggal !== undefined ? rowDraft.tanggal : origDT.date;
                           const valWaktu = rowDraft?.waktu !== undefined ? rowDraft.waktu : origDT.time;
                           const valRuang = rowDraft?.ruanganSidangId !== undefined ? rowDraft.ruanganSidangId : (item.ruanganSidang?.id || '');
+                          const valPenguji1 = rowDraft?.dosenPenguji1Id !== undefined ? rowDraft.dosenPenguji1Id : (item.dosenPenguji1?.id || '');
+                          const valPenguji2 = rowDraft?.dosenPenguji2Id !== undefined ? rowDraft.dosenPenguji2Id : (item.dosenPenguji2?.id || '');
+                          const pembimbingIds = [item.dosenPembimbing1?.id, item.dosenPembimbing2?.id].filter(Boolean);
 
-                          const isInputDisabled = !isPengujiLengkap || isLocked;
+                          const isInputDisabled = isLocked;
 
                           return (
                             <tr key={item.id} className={isEdited ? 'is-editing' : ''}>
@@ -793,17 +833,40 @@ export default function PenjadwalanSidang() {
                                 </div>
                               </td>
 
-                              <td>
-                                <div className={`ps-badge-dosen ${!item.dosenPenguji1 ? 'empty' : ''}`}>
-                                  {item.dosenPenguji1?.name || 'Belum diplot'}
-                                </div>
-                              </td>
-
-                              <td>
-                                <div className={`ps-badge-dosen ${!item.dosenPenguji2 ? 'empty' : ''}`}>
-                                  {item.dosenPenguji2?.name || 'Belum diplot'}
-                                </div>
-                              </td>
+                              {[1, 2].map((n) => {
+                                const key = `dosenPenguji${n}Id`;
+                                const current = item[`dosenPenguji${n}`];
+                                const value = rowDraft?.[key] !== undefined ? rowDraft[key] : (current?.id || '');
+                                const otherValue = n === 1 ? valPenguji2 : valPenguji1;
+                                if (isLocked) {
+                                  return (
+                                    <td key={key}>
+                                      <div className={`ps-badge-dosen ${!current ? 'empty' : ''}`}>{current?.name || 'Belum diplot'}</div>
+                                    </td>
+                                  );
+                                }
+                                return (
+                                  <td key={key}>
+                                    <select
+                                      value={value}
+                                      onChange={(e) => handleDraftChange(item.id, key, e.target.value)}
+                                      className="ps-inline-input"
+                                      title="Dosen pembimbing tidak dapat dipilih sebagai penguji"
+                                    >
+                                      <option value="" disabled>Pilih Penguji {n}</option>
+                                      {/* Penguji lama tetap tampil walau tidak ada di daftar */}
+                                      {current?.id && !dosenList.some(d => d.id === current.id) && (
+                                        <option value={current.id}>{current.name}</option>
+                                      )}
+                                      {dosenList
+                                        .filter(d => !pembimbingIds.includes(d.id) && d.id !== otherValue)
+                                        .map(d => (
+                                          <option key={d.id} value={d.id}>{d.kodeDosen ? `${d.kodeDosen} - ${d.name}` : d.name}</option>
+                                        ))}
+                                    </select>
+                                  </td>
+                                );
+                              })}
                               
                               <td>
                                 <input 
@@ -881,9 +944,7 @@ export default function PenjadwalanSidang() {
 
               </div>
             </section>
-          </div>
-        </div>
-      </div>
+      </AdminPageLayout>
 
       <KelolaRuanganModal 
         isOpen={isRuanganModalOpen} 
@@ -914,6 +975,6 @@ export default function PenjadwalanSidang() {
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </>
   );
 }

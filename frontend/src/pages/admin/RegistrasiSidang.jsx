@@ -4,7 +4,6 @@ import {
   Search,
   ChevronLeft,
   ChevronRight,
-  Menu,
   GraduationCap,
   CheckCircle2,
   RefreshCw,
@@ -16,7 +15,7 @@ import {
   Download,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import SidebarAdmin from '../../components/sidebar/SidebarAdmin';
+import AdminPageLayout from '../../components/admin/layout/AdminPageLayout';
 import CustomAlert from '../../components/common/CustomAlert';
 import VerifikasiBerkasModal from '../../components/admin/sidang/VerifikasiBerkasModal';
 import { useAuth } from '../../context/AuthContext';
@@ -398,7 +397,6 @@ const SortableHeader = ({ label, field, sort, onSort, style }) => {
 
 const RegistrasiSidang = () => {
   const { user, profile, logout } = useAuth();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Data
   const [registrations, setRegistrations] = useState([]);
@@ -682,26 +680,14 @@ const RegistrasiSidang = () => {
 
   // 
   return (
-    <div className="vs-root">
-      <SidebarAdmin isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+    <>
+      <AdminPageLayout title="Verifikasi Sidang" width="wide">
+            <div>
+              <h2 className="apl-title">Data Pendaftaran Sidang</h2>
+              <p className="apl-subtitle">Periksa kelengkapan berkas dan tetapkan status pendaftaran sidang mahasiswa.</p>
+            </div>
 
-      <div className="vs-main">
-        {/* Mobile topbar */}
-        <div className="vs-mobile-bar">
-          <button className="vs-mobile-btn" onClick={() => setSidebarOpen(true)}>
-            <Menu size={20} />
-          </button>
-          <span className="vs-mobile-title">SIMTA</span>
-        </div>
-
-        <div className="vs-page-wrapper">
-          {/* Red header */}
-          <div className="vs-topbar"><h1>Verifikasi Sidang</h1></div>
-
-          <div className="vs-content">
-            <h2 className="vs-page-title">Daftar Registrasi Sidang Mahasiswa</h2>
-
-            <section className="vs-card">
+            <section className="apl-card">
 
               {/* Filter bar */}
               <div className="vs-filter-bar">
@@ -756,7 +742,7 @@ const RegistrasiSidang = () => {
 
               {/* Table */}
               <div className="vs-table-wrap">
-                <table className="vs-table">
+                <table className="vs-table apl-table apl-table--compact">
                   <thead>
                     <tr>
                       <th style={{ width: 44 }}>NO</th>
@@ -892,9 +878,7 @@ const RegistrasiSidang = () => {
                 </div>
               )}
             </section>
-          </div>
-        </div>
-      </div>
+      </AdminPageLayout>
 
       {/* Alert toast */}
       <AnimatePresence>
@@ -923,7 +907,7 @@ const RegistrasiSidang = () => {
           />
         )}
       </AnimatePresence>
-    </div>
+    </>
   );
 };
 

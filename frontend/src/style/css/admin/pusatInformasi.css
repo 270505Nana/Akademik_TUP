@@ -11,72 +11,8 @@
   animation: pi-spin 1s linear infinite;
 }
 
-/* Page Layout */
-.pi-page-root {
-  display: flex;
-  min-height: 100vh;
-  background: #F8FAFC;
-}
+/* Layout, header, judul & card: lihat adminPageLayout.css. Zoom 0.75 dihapus; ukuran di bawah sudah disesuaikan. */
 
-.pi-main-content {
-  flex: 1;
-  min-width: 0;
-  overflow-x: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-.pi-page-wrapper {
-  zoom: 0.75;
-  transform-origin: top left;
-}
-
-/* Mobile Bar */
-.pi-mobile-menu-bar {
-  display: none;
-}
-
-/* Red Top Bar */
-.pi-top-bar-red {
-  padding: 20px 30px;
-  background: #C0182A;
-  color: white;
-}
-
-.pi-top-bar-title {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 700;
-}
-
-/* Content Container */
-.pi-content-container {
-  padding: 30px;
-  flex: 1;
-}
-
-/* Header & Action Row */
-.pi-header-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 24px;
-  flex-wrap: wrap;
-  gap: 16px;
-}
-
-.pi-breadcrumb {
-  margin: 0;
-  font-size: 13px;
-  color: #64748B;
-}
-
-.pi-page-heading {
-  margin: 8px 0 0;
-  font-size: 20px;
-  color: #1E293B;
-  font-weight: 700;
-}
 
 .pi-action-buttons {
   display: flex;
@@ -84,32 +20,12 @@
   align-items: center;
 }
 
-.pi-btn-add {
-  background: #C0182A;
-  color: white;
-  border: none;
-  padding: 10px 20px;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  box-shadow: 0 2px 4px rgba(192, 24, 42, 0.2);
-  transition: all 0.2s ease;
-}
-
-.pi-btn-add:hover {
-  background: #a51221;
-}
-
 /* Filter & Search Bar */
 .pi-filter-bar {
   display: flex;
-  gap: 14px;
-  margin-bottom: 20px;
+  gap: 10px;
   background: #fff;
-  padding: 14px 18px;
+  padding: 10px 14px;
   border-radius: 10px;
   box-shadow: 0 1px 3px rgba(0,0,0,0.06);
   align-items: center;
@@ -118,13 +34,13 @@
 
 .pi-search-box {
   flex: 1;
-  min-width: 260px;
+  min-width: 200px;
   position: relative;
 }
 
 .pi-search-icon {
   position: absolute;
-  left: 12px;
+  left: 10px;
   top: 50%;
   transform: translateY(-50%);
   pointer-events: none;
@@ -132,10 +48,10 @@
 
 .pi-search-input {
   width: 100%;
-  padding: 9px 12px 9px 38px;
-  border-radius: 8px;
+  padding: 7px 10px 7px 30px;
+  border-radius: 6px;
   border: 1px solid #CBD5E1;
-  font-size: 13.5px;
+  font-size: 11.5px;
   outline: none;
   box-sizing: border-box;
   transition: border-color 0.2s;
@@ -148,20 +64,20 @@
 .pi-category-filter {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .pi-category-filter-label {
-  font-size: 13px;
+  font-size: 11.5px;
   color: #475569;
   font-weight: 500;
 }
 
 .pi-category-filter-select {
-  padding: 9px 12px;
-  border-radius: 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
   border: 1px solid #CBD5E1;
-  font-size: 13px;
+  font-size: 11.5px;
   background: #fff;
   color: #1E293B;
   outline: none;
@@ -171,9 +87,9 @@
 .pi-btn-reset-filter {
   background: #F1F5F9;
   border: none;
-  padding: 8px 14px;
-  border-radius: 8px;
-  font-size: 12.5px;
+  padding: 7px 12px;
+  border-radius: 6px;
+  font-size: 11px;
   color: #64748B;
   cursor: pointer;
   font-weight: 600;
@@ -186,16 +102,8 @@
 }
 
 /* Collapsible Table Section */
-.pi-table-card {
-  margin-bottom: 20px;
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-  overflow: hidden;
-}
-
 .pi-table-header-btn {
-  padding: 16px 20px;
+  padding: 12px 15px;
   background: #F8FAFC;
   border-bottom: 1px solid #E2E8F0;
   display: flex;
@@ -217,18 +125,18 @@
 .pi-table-header-title-wrapper {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .pi-table-header-title {
   margin: 0;
-  font-size: 16px;
+  font-size: 12px;
   color: #1E293B;
   font-weight: 600;
 }
 
 .pi-table-header-count {
-  font-size: 13px;
+  font-size: 10px;
   color: #64748B;
   font-weight: 400;
   margin-left: 6px;
@@ -236,26 +144,14 @@
 
 .pi-table-scroll-wrapper {
   overflow-x: auto;
-  padding: 0 20px 20px;
+  padding: 0 15px 15px;
 }
 
 .pi-table {
   width: 100%;
   border-collapse: collapse;
   text-align: left;
-  margin-top: 10px;
-}
-
-.pi-thead-row {
-  border-bottom: 1px solid #E2E8F0;
-  color: #64748B;
-  font-size: 12px;
-  text-transform: uppercase;
-}
-
-.pi-th {
-  padding: 12px 16px;
-  font-weight: 600;
+  margin-top: 8px;
 }
 
 .pi-th-center {
@@ -271,8 +167,9 @@
 }
 
 .pi-td {
-  padding: 16px;
-  font-size: 13px;
+  padding: 12px;
+  font-size: 10px;
+  vertical-align: middle;
 }
 
 .pi-td-center {
@@ -281,31 +178,31 @@
 
 .pi-queue-badge {
   display: inline-block;
-  width: 28px;
-  height: 28px;
-  line-height: 28px;
+  width: 20px;
+  height: 20px;
+  line-height: 20px;
   text-align: center;
   background: #F1F5F9;
   color: #334155;
-  border-radius: 6px;
+  border-radius: 5px;
   font-weight: 700;
-  font-size: 12px;
+  font-size: 9.5px;
 }
 
 .pi-item-name {
   font-weight: 600;
   color: #1E293B;
-  font-size: 14px;
+  font-size: 10.5px;
 }
 
 .pi-item-date {
-  font-size: 11px;
+  font-size: 9px;
   color: #94A3B8;
-  margin-top: 4px;
+  margin-top: 3px;
 }
 
 .pi-item-desc {
-  max-height: 42px;
+  max-height: 28px;
   overflow: hidden;
   text-overflow: ellipsis;
   display: -webkit-box;
@@ -318,12 +215,13 @@
 .pi-item-icon-tag {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   background: #F8FAFC;
-  padding: 6px 10px;
-  border-radius: 6px;
+  padding: 3px 7px;
+  border-radius: 5px;
   border: 1px solid #E2E8F0;
-  font-size: 12px;
+  font-size: 9.5px;
+  white-space: nowrap;
   color: #475569;
   font-weight: 500;
 }
@@ -331,14 +229,15 @@
 .pi-item-link-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   color: #C0182A;
-  font-size: 13px;
+  font-size: 10px;
   text-decoration: none;
   font-weight: 600;
   background: #FEF2F2;
-  padding: 6px 10px;
-  border-radius: 6px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  white-space: nowrap;
   transition: background 0.2s;
 }
 
@@ -349,7 +248,7 @@
 .pi-status-toggles-col {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 /* Custom Toggle Switch in Table */
@@ -357,14 +256,14 @@
   display: inline-flex;
   align-items: center;
   cursor: pointer;
-  gap: 8px;
+  gap: 6px;
   user-select: none;
 }
 
 .pi-toggle-track {
   position: relative;
-  width: 34px;
-  height: 18px;
+  width: 27px;
+  height: 15px;
   background: #CBD5E1;
   border-radius: 999px;
   transition: background 0.3s;
@@ -382,8 +281,8 @@
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 14px;
-  height: 14px;
+  width: 11px;
+  height: 11px;
   background: white;
   border-radius: 50%;
   transition: left 0.3s;
@@ -391,11 +290,12 @@
 }
 
 .pi-toggle-knob.active {
-  left: 18px;
+  left: 15px;
 }
 
 .pi-toggle-text {
-  font-size: 11.5px;
+  font-size: 9px;
+  white-space: nowrap;
   font-weight: 600;
   color: #64748B;
 }
@@ -420,8 +320,8 @@
   border: none;
   cursor: pointer;
   color: #475569;
-  padding: 8px;
-  border-radius: 8px;
+  padding: 6px;
+  border-radius: 6px;
   transition: all 0.2s;
   display: inline-flex;
   align-items: center;
@@ -438,8 +338,8 @@
   border: none;
   cursor: pointer;
   color: #DC2626;
-  padding: 8px;
-  border-radius: 8px;
+  padding: 6px;
+  border-radius: 6px;
   transition: all 0.2s;
   display: inline-flex;
   align-items: center;
@@ -452,15 +352,16 @@
 
 .pi-table-empty {
   text-align: center;
-  padding: 30px;
+  padding: 22px;
   color: #64748B;
-  font-size: 13px;
+  font-size: 10px;
 }
 
 .pi-table-loading {
   text-align: center;
-  padding: 30px;
+  padding: 22px;
   color: #64748B;
+  font-size: 10px;
 }
 
 .pi-table-loading-inner {
@@ -805,9 +706,6 @@
 
 /* Desktop Sidebar Adjustments */
 @media (min-width: 992px) {
-  .pi-main-content {
-    margin-left: var(--sidebar-width, 240px);
-  }
   .pi-modal-overlay {
     padding-left: var(--sidebar-width, 240px) !important;
   }
