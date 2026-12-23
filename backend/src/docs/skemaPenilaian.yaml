@@ -1,0 +1,298 @@
+tags:
+  - name: Skema Penilaian Prodi
+    description: Pengaturan paket Skema Penilaian per Program Studi berdasarkan Skema Sidang
+
+paths:
+  /api/skema-penilaian:
+    get:
+      summary: Mendapatkan daftar skema penilaian prodi
+      tags: [Skema Penilaian Prodi]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: search
+          schema:
+            type: string
+          description: Pencarian berdasarkan skema sidang
+        - in: query
+          name: studyProgramId
+          schema:
+            type: string
+            format: uuid
+          description: Filter berdasarkan ID Program Studi
+        - in: query
+          name: skemaSidang
+          schema:
+            type: string
+            enum: [Reguler, Non Sidang, Capstone, Sidang Khusus Prodi]
+          description: Filter berdasarkan jenis skema sidang
+        - in: query
+          name: isActive
+          schema:
+            type: boolean
+          description: Filter berdasarkan status aktif skema
+        - in: query
+          name: sort
+          schema:
+            type: string
+            enum: [newest, oldest]
+            default: newest
+          description: Urutan data berdasarkan waktu pembuatan
+        - $ref: '#/components/parameters/pageQueryParam'
+        - $ref: '#/components/parameters/limitQueryParam'
+      responses:
+        "200":
+          description: Daftar skema penilaian berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SkemaPenilaianProdi'
+                  pagination:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                        example: 1
+                      limit:
+                        type: integer
+                        example: 10
+                      total:
+                        type: integer
+                        example: 2
+                      totalPages:
+                        type: integer
+                        example: 1
+        "401":
+          description: Unauthorized
+        "403":
+          description: Access denied
+
+    post:
+      summary: Membuat skema penilaian baru untuk Program Studi
+      tags: [Skema Penilaian Prodi]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CreateSkemaPenilaianRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSkemaPenilaianRequest'
+      responses:
+        "201":
+          description: Skema penilaian berhasil dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Skema penilaian berhasil dibuat
+                  data:
+                    $ref: '#/components/schemas/SkemaPenilaianProdi'
+        "400":
+          description: Validation error
+        "403":
+          description: Access denied
+        "404":
+          description: Program Studi tidak ditemukan
+        "409":
+          description: Skema penilaian untuk skema sidang tersebut sudah ada pada Program Studi ini
+
+  /api/skema-penilaian/{id}:
+    get:
+      summary: Mendapatkan detail skema penilaian berdasarkan ID
+      tags: [Skema Penilaian Prodi]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Detail skema penilaian berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SkemaPenilaianProdi'
+        "403":
+          description: Access denied
+        "404":
+          description: Skema penilaian tidak ditemukan
+
+    put:
+      summary: Memperbarui skema penilaian
+      tags: [Skema Penilaian Prodi]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UpdateSkemaPenilaianRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSkemaPenilaianRequest'
+      responses:
+        "200":
+          description: Skema penilaian berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Skema penilaian berhasil diperbarui
+                  data:
+                    $ref: '#/components/schemas/SkemaPenilaianProdi'
+        "403":
+          description: Access denied
+        "404":
+          description: Skema penilaian tidak ditemukan
+        "409":
+          description: Skema penilaian untuk skema sidang tersebut sudah ada pada Program Studi ini
+
+    delete:
+      summary: Menghapus skema penilaian (soft delete)
+      tags: [Skema Penilaian Prodi]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Skema penilaian berhasil dihapus
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Skema penilaian berhasil dihapus
+        "403":
+          description: Access denied
+        "404":
+          description: Skema penilaian tidak ditemukan
+
+  /api/skema-penilaian/{id}/activate:
+    patch:
+      summary: Mengaktifkan skema penilaian
+      tags: [Skema Penilaian Prodi]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Skema penilaian berhasil diaktifkan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Skema penilaian berhasil diaktifkan
+                  data:
+                    $ref: '#/components/schemas/SkemaPenilaianProdi'
+        "403":
+          description: Access denied
+        "404":
+          description: Skema penilaian tidak ditemukan
+
+components:
+  schemas:
+    CreateSkemaPenilaianRequest:
+      type: object
+      required:
+        - skemaSidang
+        - studyProgramId
+      properties:
+        skemaSidang:
+          type: string
+          enum: [Reguler, Non Sidang, Capstone, Sidang Khusus Prodi]
+          example: Reguler
+        isActive:
+          type: boolean
+          default: false
+          example: true
+        studyProgramId:
+          type: string
+          format: uuid
+    UpdateSkemaPenilaianRequest:
+      type: object
+      properties:
+        skemaSidang:
+          type: string
+          enum: [Reguler, Non Sidang, Capstone, Sidang Khusus Prodi]
+          example: Capstone
+        isActive:
+          type: boolean
+    SkemaPenilaianProdi:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        skemaSidang:
+          type: string
+          enum: [Reguler, Non Sidang, Capstone, Sidang Khusus Prodi]
+          example: Reguler
+        isActive:
+          type: boolean
+          example: true
+        studyProgramId:
+          type: string
+          format: uuid
+        studyProgram:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+              example: S1 Teknik Informatika
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time

@@ -150,22 +150,20 @@ model Faculty {
 }
 
 model StudyProgram {
-  id                                              String                                            @id @default(uuid())
-  createdAt                                       DateTime                                          @default(now()) @map("created_at")
-  updatedAt                                       DateTime                                          @updatedAt @map("updated_at")
-  deletedAt                                       DateTime?                                         @map("deleted_at")
-  name                                            String
-  isActive                                        Boolean                                           @default(true) @map("is_active")
-  faculty                                         Faculty                                           @relation(fields: [facultyId], references: [id])
-  facultyId                                       String                                            @map("faculty_id")
-  mahasiswa                                       Mahasiswa[]
-  cloProdis                                       CloProdi[]
-  skemaPenilaiProdis                              SkemaPenilaiProdi[]
-  dosens                                          Dosen[]
-  skemaPerhitunganNilaiBeritaAcaraTugasAkhirProdi SkemaPerhitunganNilaiBeritaAcaraTugasAkhirProdi[]
-  researchGroupStudyPrograms                      ResearchGroupStudyProgram[]
-  approvalChangeRequests                          ApprovalChangeRequest[]
-  adminProdi                                      AdminProdi?
+  id                         String                      @id @default(uuid())
+  createdAt                  DateTime                    @default(now()) @map("created_at")
+  updatedAt                  DateTime                    @updatedAt @map("updated_at")
+  deletedAt                  DateTime?                   @map("deleted_at")
+  name                       String
+  isActive                   Boolean                     @default(true) @map("is_active")
+  faculty                    Faculty                     @relation(fields: [facultyId], references: [id])
+  facultyId                  String                      @map("faculty_id")
+  mahasiswa                  Mahasiswa[]
+  skemaPenilaianProdis       SkemaPenilaianProdi[]
+  dosens                     Dosen[]
+  researchGroupStudyPrograms ResearchGroupStudyProgram[]
+  approvalChangeRequests     ApprovalChangeRequest[]
+  adminProdi                 AdminProdi?
 
   @@index([facultyId])
   @@index([deletedAt])
@@ -587,19 +585,40 @@ model DokumenPanduanTugasAkhir {
   @@map("dokumen_panduan_tugas_akhir")
 }
 
-model CloProdi {
-  id               String                                            @id @default(uuid())
-  createdAt        DateTime                                          @default(now()) @map("created_at")
-  updatedAt        DateTime                                          @updatedAt @map("updated_at")
-  deletedAt        DateTime?                                         @map("deleted_at")
-  name             String // Nama CLO: CLO 5.1
-  description      String // Deskripsi CLO
-  studyProgram     StudyProgram                                      @relation(fields: [studyProgramId], references: [id], onDelete: Cascade)
-  studyProgramId   String                                            @map("study_program_id")
-  subcloProdi      SubcloProdi[]
-  jenisAsesmenClo  JenisAsesmenClo[]
-  skemaPerhitungan SkemaPerhitunganNilaiBeritaAcaraTugasAkhirProdi[]
+model SkemaPenilaianProdi {
+  id                 String              @id @default(uuid())
+  createdAt          DateTime            @default(now()) @map("created_at")
+  updatedAt          DateTime            @updatedAt @map("updated_at")
+  deletedAt          DateTime?           @map("deleted_at")
+  skemaSidang        String              @map("skema_sidang") // Reguler, Non Sidang, Capstone, Sidang Khusus Prodi
+  isActive           Boolean             @default(false) @map("is_active")
+  studyProgram       StudyProgram        @relation(fields: [studyProgramId], references: [id], onDelete: Cascade)
+  studyProgramId     String              @map("study_program_id")
+  cloProdis          CloProdi[]
+  skemaPenilaiProdis SkemaPenilaiProdi[]
 
+  @@unique([studyProgramId, skemaSidang])
+  @@index([studyProgramId])
+  @@index([skemaSidang])
+  @@index([isActive])
+  @@index([deletedAt])
+  @@map("skema_penilaian_prodi")
+}
+
+model CloProdi {
+  id                    String                                            @id @default(uuid())
+  createdAt             DateTime                                          @default(now()) @map("created_at")
+  updatedAt             DateTime                                          @updatedAt @map("updated_at")
+  deletedAt             DateTime?                                         @map("deleted_at")
+  name                  String // Nama CLO: CLO 5.1
+  description           String // Deskripsi CLO
+  skemaPenilaianProdi   SkemaPenilaianProdi                               @relation(fields: [skemaPenilaianProdiId], references: [id], onDelete: Cascade)
+  skemaPenilaianProdiId String                                            @map("skema_penilaian_prodi_id")
+  subcloProdi           SubcloProdi[]
+  jenisAsesmenClo       JenisAsesmenClo[]
+  skemaPerhitungan      SkemaPerhitunganNilaiBeritaAcaraTugasAkhirProdi[]
+
+  @@index([skemaPenilaianProdiId])
   @@map("clo_prodi")
 }
 
@@ -629,32 +648,33 @@ model JenisAsesmenClo {
   @@map("jenis_assessmen_clo")
 }
 
+// bobot penilai per dosen (misal pembimbing 1: 60 persen dan pembimbing 2: 40 persen, tidak dibagi 2 sama rata)
 model SkemaPenilaiProdi {
-  id             String       @id @default(uuid())
-  createdAt      DateTime     @default(now()) @map("created_at")
-  updatedAt      DateTime     @updatedAt @map("updated_at")
-  deletedAt      DateTime?    @map("deleted_at")
-  peran          String       @map("peran") // dosenPembimbing1, dosenPembimbing2, dosenPenguji1, dosenPenguji2
-  bobot          Decimal      @db.Decimal(5, 2) // bobot nilai misal 60% -> 0.6
-  studyProgram   StudyProgram @relation(fields: [studyProgramId], references: [id], onDelete: Cascade)
-  studyProgramId String       @map("study_program_id")
+  id                    String              @id @default(uuid())
+  createdAt             DateTime            @default(now()) @map("created_at")
+  updatedAt             DateTime            @updatedAt @map("updated_at")
+  deletedAt             DateTime?           @map("deleted_at")
+  peran                 String              @map("peran") // dosenPembimbing1, dosenPembimbing2, dosenPenguji1, dosenPenguji2
+  bobot                 Decimal             @db.Decimal(5, 2) // bobot nilai misal 60% -> 0.6
+  skemaPenilaianProdi   SkemaPenilaianProdi @relation(fields: [skemaPenilaianProdiId], references: [id], onDelete: Cascade)
+  skemaPenilaianProdiId String              @map("skema_penilaian_prodi_id")
 
+  @@index([skemaPenilaianProdiId])
   @@map("skema_penilai_prodi")
 }
 
+// bobot penilai per peran (misal pembimbing (Ra): 60 persen dan penguji (Rb): 40 persen, tidak dibagi 2 sama rata)
 model SkemaPerhitunganNilaiBeritaAcaraTugasAkhirProdi {
-  id                      String       @id @default(uuid())
-  createdAt               DateTime     @default(now()) @map("created_at")
-  updatedAt               DateTime     @updatedAt @map("updated_at")
-  deletedAt               DateTime?    @map("deleted_at")
-  bobotRataRataPembimbing Decimal      @map("bobot_rata_rata_pembimbing") @db.Decimal(5, 2) // bobot nilai misal 60% -> 0.6
-  bobotRataRataPenguji    Decimal      @map("bobot_rata_rata_penguji") @db.Decimal(5, 2) // bobot nilai misal 40% -> 0.4
-  studyProgram            StudyProgram @relation(fields: [studyProgramId], references: [id], onDelete: Cascade)
-  studyProgramId          String       @map("study_program_id")
-  cloProdi                CloProdi     @relation(fields: [cloProdiId], references: [id], onDelete: Cascade)
-  cloProdiId              String       @map("clo_prodi_id")
+  id                      String    @id @default(uuid())
+  createdAt               DateTime  @default(now()) @map("created_at")
+  updatedAt               DateTime  @updatedAt @map("updated_at")
+  deletedAt               DateTime? @map("deleted_at")
+  bobotRataRataPembimbing Decimal   @map("bobot_rata_rata_pembimbing") @db.Decimal(5, 2) // bobot nilai misal 60% -> 0.6
+  bobotRataRataPenguji    Decimal   @map("bobot_rata_rata_penguji") @db.Decimal(5, 2) // bobot nilai misal 40% -> 0.4
+  cloProdi                CloProdi  @relation(fields: [cloProdiId], references: [id], onDelete: Cascade)
+  cloProdiId              String    @map("clo_prodi_id")
 
-  @@index([studyProgramId, cloProdiId])
+  @@index([cloProdiId])
   @@map("skema_perhitungan_nilai_berita_acara_tugas_akhir_prodi")
 }
 

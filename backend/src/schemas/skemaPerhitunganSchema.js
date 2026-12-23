@@ -28,6 +28,15 @@ export const listSkemaPerhitunganQuerySchema = z.object({
         : val,
     z.string().optional()
   ),
+  skemaPenilaianProdiId: z.preprocess(
+    (val) =>
+      val === "" || val === null || val === undefined
+        ? undefined
+        : typeof val === "string"
+        ? val.trim()
+        : val,
+    z.string().optional()
+  ),
   cloProdiId: z.preprocess(
     (val) =>
       val === "" || val === null || val === undefined
@@ -67,9 +76,6 @@ export const createSkemaSchema = z
   .object({
     bobotRataRataPembimbing: bobot,
     bobotRataRataPenguji: bobot,
-    studyProgramId: z.string({
-      required_error: "ID Program Studi wajib diisi",
-    }),
     cloProdiId: z
       .string({ required_error: "ID CLO wajib diisi" })
       .uuid("Format ID CLO tidak valid"),

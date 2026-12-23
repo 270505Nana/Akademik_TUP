@@ -12,6 +12,10 @@ export const listSkemaPenilaiQuerySchema = z.object({
     (val) => (val === "" || val === null || val === undefined ? undefined : typeof val === "string" ? val.trim() : val),
     z.string().optional()
   ),
+  skemaPenilaianProdiId: z.preprocess(
+    (val) => (val === "" || val === null || val === undefined ? undefined : typeof val === "string" ? val.trim() : val),
+    z.string().optional()
+  ),
   sortBy: z
     .enum(["peran", "bobot", "createdAt"], {
       error: "sortBy harus salah satu dari: peran, bobot, createdAt",
@@ -48,10 +52,10 @@ export const createSkemaPenilaiSchema = z.object({
       .number({ required_error: "Bobot nilai wajib diisi", invalid_type_error: "Bobot nilai harus berupa angka" })
       .min(0, "Bobot nilai minimal 0")
   ),
-  studyProgramId: z
-    .string({ required_error: "ID Program Studi wajib diisi" })
+  skemaPenilaianProdiId: z
+    .string({ required_error: "ID Skema Penilaian Prodi wajib diisi" })
     .trim()
-    .min(1, "ID Program Studi wajib diisi"),
+    .min(1, "ID Skema Penilaian Prodi wajib diisi"),
 });
 
 /**

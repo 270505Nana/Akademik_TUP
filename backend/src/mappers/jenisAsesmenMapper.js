@@ -20,12 +20,14 @@ export const mapJenisAsesmen = (item) => {
           id: item.cloProdi.id,
           name: item.cloProdi.name,
           description: item.cloProdi.description,
-          studyProgramId: item.cloProdi.studyProgramId,
+          skemaPenilaianProdiId: item.cloProdi.skemaPenilaianProdiId,
+          studyProgramId:
+            item.cloProdi.skemaPenilaianProdi?.studyProgramId ?? null,
           createdAt: item.cloProdi.createdAt,
           updatedAt: item.cloProdi.updatedAt,
           deletedAt: item.cloProdi.deletedAt ?? null,
-          ...(item.cloProdi.studyProgram !== undefined
-            ? { studyProgram: item.cloProdi.studyProgram }
+          ...(item.cloProdi.skemaPenilaianProdi?.studyProgram !== undefined
+            ? { studyProgram: item.cloProdi.skemaPenilaianProdi.studyProgram }
             : {}),
         }
       : null;
