@@ -4,7 +4,6 @@ import {
   Search,
   ChevronLeft,
   ChevronRight,
-  Menu,
   GraduationCap,
   CheckCircle2,
   RefreshCw,
@@ -16,17 +15,18 @@ import {
   Download,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import SidebarAdmin from '../../components/sidebar/SidebarAdmin';
+import AdminPageLayout from '../../components/admin/layout/AdminPageLayout';
 import CustomAlert from '../../components/common/CustomAlert';
 import VerifikasiBerkasModal from '../../components/admin/sidang/VerifikasiBerkasModal';
 import { useAuth } from '../../context/AuthContext';
 import { getAllSidangRegistrations, getSidangPeriods, } from '../../service/api';
 import { determineSidangStatus, STATUS_SIDANG, SIDANG_STATUS_CONFIG, } from '../../components/admin/sidang/Sidangstatushelper';
 import { getEffectiveSidangSchemeAndJalur } from '../../requirement/sidangDocument';
-import '../../style/css/admin/RegistrasiSidang.css';
+import '../../style/css/admin/Registrasisidang.css';
 
+// Tab '' (default) = belum diverifikasi; data terverifikasi lewat filter status
 const FILTER_TABS = [
-  { key: '', label: 'Semua' },
+  { key: '', label: 'Belum Diverifikasi' },
   { key: STATUS_SIDANG.DALAM_PROSES, label: 'Dalam Proses' },
   { key: STATUS_SIDANG.PERLU_REVISI, label: 'Perlu Revisi' },
   { key: STATUS_SIDANG.REVISI_DIPERBARUI, label: 'Revisi Diperbarui' },
@@ -397,7 +397,6 @@ const SortableHeader = ({ label, field, sort, onSort, style }) => {
 
 const RegistrasiSidang = () => {
   const { user, profile, logout } = useAuth();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Data
   const [registrations, setRegistrations] = useState([]);
@@ -457,13 +456,19 @@ const RegistrasiSidang = () => {
         if (!item) return;
         if (item.pendaftaran || item.pelaksanaan) {
           if (item.pendaftaran?.id) {
-            prdMap[item.pendaftaran.id] = item.pendaftaran;
+            prdMap[item.pendaftaran.id] = {
+              ...item.pendaftaran,
+              category: item.pendaftaran.category || 'pendaftaran',
+            };
             if (!regPeriods.some(p => p.id === item.pendaftaran.id)) {
               regPeriods.push(item.pendaftaran);
             }
           }
           if (item.pelaksanaan?.id) {
-            prdMap[item.pelaksanaan.id] = item.pelaksanaan;
+            prdMap[item.pelaksanaan.id] = {
+              ...item.pelaksanaan,
+              category: item.pelaksanaan.category || 'pelaksanaan',
+            };
           }
         } else if (item.id) {
           prdMap[item.id] = item;
@@ -675,26 +680,14 @@ const RegistrasiSidang = () => {
 
   // 
   return (
-    <div className="vs-root">
-      <SidebarAdmin isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+    <>
+      <AdminPageLayout title="Verifikasi Sidang" width="wide">
+            <div>
+              <h2 className="apl-title">Data Pendaftaran Sidang</h2>
+              <p className="apl-subtitle">Periksa kelengkapan berkas dan tetapkan status pendaftaran sidang mahasiswa.</p>
+            </div>
 
-      <div className="vs-main">
-        {/* Mobile topbar */}
-        <div className="vs-mobile-bar">
-          <button className="vs-mobile-btn" onClick={() => setSidebarOpen(true)}>
-            <Menu size={20} />
-          </button>
-          <span className="vs-mobile-title">SIMTA</span>
-        </div>
-
-        <div className="vs-page-wrapper">
-          {/* Red header */}
-          <div className="vs-topbar"><h1>Verifikasi Sidang</h1></div>
-
-          <div className="vs-content">
-            <h2 className="vs-page-title">Daftar Registrasi Sidang Mahasiswa</h2>
-
-            <section className="vs-card">
+            <section className="apl-card">
 
               {/* Filter bar */}
               <div className="vs-filter-bar">
@@ -749,7 +742,7 @@ const RegistrasiSidang = () => {
 
               {/* Table */}
               <div className="vs-table-wrap">
-                <table className="vs-table">
+                <table className="vs-table apl-table apl-table--compact">
                   <thead>
                     <tr>
                       <th style={{ width: 44 }}>NO</th>
@@ -885,9 +878,7 @@ const RegistrasiSidang = () => {
                 </div>
               )}
             </section>
-          </div>
-        </div>
-      </div>
+      </AdminPageLayout>
 
       {/* Alert toast */}
       <AnimatePresence>
@@ -916,7 +907,7 @@ const RegistrasiSidang = () => {
           />
         )}
       </AnimatePresence>
-    </div>
+    </>
   );
 };
 

@@ -23,9 +23,9 @@ body,
 .admin-main {
   flex: 1;
   min-width: 0;
-  width: calc(100% - var(--sidebar-width, 196px)) !important;
-  max-width: calc(100% - var(--sidebar-width, 196px)) !important;
-  margin-left: var(--sidebar-width, 196px) !important;
+  width: calc(100% - var(--sidebar-width, 240px)) !important;
+  max-width: calc(100% - var(--sidebar-width, 240px)) !important;
+  margin-left: var(--sidebar-width, 240px) !important;
   padding: 0 !important;
   background: #F4F6FB;
   display: flex;
@@ -89,6 +89,18 @@ body,
 .sk-card-body-filter {
   padding: 16px 20px 0 !important;
   overflow: visible !important;
+}
+
+/* Header & judul memakai layout bersama (adminPageLayout.css).
+   Isi card tetap diperkecil 0.78 seperti sebelumnya agar filter & tabel tidak berubah. */
+.sk-card-zoom {
+  zoom: 0.78;
+}
+
+@media (max-width: 991.98px) {
+  .sk-card-zoom {
+    zoom: 1;
+  }
 }
 
 /* MOBILE & SPLIT-SCREEN TOPBAR */

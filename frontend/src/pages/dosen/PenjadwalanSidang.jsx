@@ -9,6 +9,7 @@ import FooterDosen from '../../components/common/FooterDosen';
 import { getStudyPrograms, getPenjadwalanSidang, getPengujiOptions, setPengujiSidang, setPengujiSidangBatch } from '../../service/api';
 import { getInitials, getAvatarTheme, formatTanggal, formatWaktu } from '../../components/dosen/penjadwalansidang/Helpers';
 import PengujiSearchable from '../../components/dosen/penjadwalansidang/PengujiSearchable';
+import { getMahasiswaList } from '../../utils/penjadwalanMahasiswa';
 import '../dashboard.css';
 import '../../components/dosen/penjadwalansidang/penjadwalansidang.css';
 
@@ -192,7 +193,9 @@ const PenjadwalanSidang = () => {
       const rawList = Array.isArray(res) ? res : res?.data || [];
 
       const mapped = rawList.map(item => {
-        const mhs = item.mahasiswa || {};
+        // `mahasiswa` berupa array (Capstone dikelompokkan)
+        const members = getMahasiswaList(item);
+        const mhs = members[0] || {};
         const prodiName = mhs.studyProgram?.name || '-';
         const dosenPembimbing1Name = item.dosenPembimbing1?.name || null;
         const dosenPembimbing2Name = item.dosenPembimbing2?.name || null;
@@ -206,9 +209,10 @@ const PenjadwalanSidang = () => {
         return {
           id: item.id,
           raw: item,
-          nama: mhs.name || 'Mahasiswa',
-          nim: mhs.nim || '-',
+          nama: members.map(x => x.name).filter(Boolean).join(', ') || 'Mahasiswa',
+          nim: members.map(x => x.nim).filter(Boolean).join(', ') || '-',
           prodi: prodiName,
+          members,
           initials: getInitials(mhs.name || 'M'),
           dosenPembimbing1: dosenPembimbing1Name,
           dosenPembimbing2: dosenPembimbing2Name,
@@ -560,14 +564,32 @@ const PenjadwalanSidang = () => {
                             <div className="ps-mhs-wrap">
                               <MahasiswaAvatar student={m} />
                               <div className="ps-mhs-info">
-                                <div>
-                                  <span title={m.nama} className="ps-mhs-name">
-                                    {m.nama}
-                                  </span>
-                                </div>
-                                <div title={m.nim} className="ps-mhs-nim">
-                                  {m.nim}
-                                </div>
+                                {m.members?.length > 1 ? (
+                                  <>
+                                    <span style={{ display: 'inline-block', fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 9999, background: '#EFF6FF', border: '1px solid #BFDBFE', color: '#1D4ED8', marginBottom: 4 }}>
+                                      Capstone · {m.members.length} mahasiswa
+                                    </span>
+                                    {m.members.map((mb, i) => (
+                                      <div key={mb.nim || i} style={i > 0 ? { marginTop: 4 } : undefined}>
+                                        <div>
+                                          <span title={mb.name} className="ps-mhs-name">{mb.name}</span>
+                                        </div>
+                                        <div title={mb.nim} className="ps-mhs-nim">{mb.nim}</div>
+                                      </div>
+                                    ))}
+                                  </>
+                                ) : (
+                                  <>
+                                    <div>
+                                      <span title={m.nama} className="ps-mhs-name">
+                                        {m.nama}
+                                      </span>
+                                    </div>
+                                    <div title={m.nim} className="ps-mhs-nim">
+                                      {m.nim}
+                                    </div>
+                                  </>
+                                )}
                                 <div title={m.prodi} className="ps-mhs-prodi">
                                   {m.prodi}
                                 </div>

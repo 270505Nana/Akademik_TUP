@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ClipboardList, Save, Edit3, LayoutPanelLeft, Menu, X, RefreshCw, Calendar, Clock, AlertTriangle, Eye, Plus, Search } from 'lucide-react';
+import { ClipboardList, Save, Edit3, LayoutPanelLeft, X, RefreshCw, Calendar, Clock, AlertTriangle, Eye, Plus, Search } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
-import SidebarAdmin from '../../components/sidebar/SidebarAdmin';
+import AdminPageLayout from '../../components/admin/layout/AdminPageLayout';
 import CustomAlert from '../../components/common/CustomAlert';
 import { getYudisiumPeriods, createYudisiumPeriod, updateYudisiumPeriod } from '../../service/api';
 import '../../style/css/admin/aturperiode.css';
@@ -103,7 +103,6 @@ const getDisplayPeriodName = (group) => {
 
 const AturPeriodeYudisium = () => {
   const navigate = useNavigate();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [periods, setPeriods] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -413,31 +412,19 @@ const AturPeriodeYudisium = () => {
   const availableGroupsForYudisium = groupedPeriods.filter(g => g.pendaftaran && !g.yudisium);
 
   return (
-    <div className="aps-page-root">
-      <SidebarAdmin isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-
-      <div className="aps-main-content">
-        <div className="aps-mobile-bar">
-          <button onClick={() => setSidebarOpen(true)} className="aps-mobile-menu-btn"><Menu size={24} /></button>
-          <span className="aps-mobile-brand">SIMTA</span>
-        </div>
-
-        <div className="aps-zoom-wrapper">
-          <div className="aps-top-bar-red">
-            <h1>Kelola Periode Yudisium</h1>
-          </div>
-
-          <div className="aps-content-container">
-            <div className="aps-header-row">
-              <div className="aps-header-title">
-                <h2>Atur Periode & Jadwal Yudisium</h2>
-                <p>Konfigurasi terpadu masa pendaftaran mahasiswa dan pelaksanaan yudisium.</p>
+    <>
+      <AdminPageLayout title="Kelola Periode Yudisium" width="full">
+            <div className="apl-header-row">
+              <div>
+                <h2 className="apl-title">Atur Periode & Jadwal Yudisium</h2>
+                <p className="apl-subtitle">Konfigurasi terpadu masa pendaftaran mahasiswa dan pelaksanaan yudisium.</p>
               </div>
-              <button className="aps-btn-add" onClick={() => setIsCreateModalOpen(true)}>
-                <Plus size={18} /> Tambah Periode Baru
+              <button className="apl-btn-primary" onClick={() => setIsCreateModalOpen(true)}>
+                <Plus size={14} /> Tambah Periode Baru
               </button>
             </div>
 
+            <div className="aps-zoom-content">
             {activeGroup && (
               <div className="aps-dashboard-grid">
                 <div className="aps-summary-card main-active">
@@ -585,9 +572,8 @@ const AturPeriodeYudisium = () => {
                 </table>
               </div>
             )}
-          </div>
-        </div>
-      </div>
+            </div>
+      </AdminPageLayout>
 
       <AnimatePresence>
         {isCreateModalOpen && (
@@ -741,7 +727,7 @@ const AturPeriodeYudisium = () => {
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </>
   );
 };
 

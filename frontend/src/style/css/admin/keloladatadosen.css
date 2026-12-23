@@ -1,64 +1,17 @@
-.dd-root {
-  display: flex; min-height: 100vh; background: #F8FAFC;
-}
-.dd-main {
-  flex: 1; min-width: 0; overflow-x: hidden;
-  display: flex; flex-direction: column;
-  margin-left: 240px; transition: margin-left 0.25s ease;
-}
-@media (max-width: 991.98px) {
-  .dd-main { margin-left: 0 !important; }
-  .dd-mobile-bar { display: flex !important; }
-}
-.dd-page-wrapper { flex: 1; min-width: 0; width: 100%; overflow-x: auto; }
-
-.dd-mobile-bar {
-  display: none; height: 60px; background: #C0182A;
-  align-items: center; padding: 0 16px; gap: 14px;
-  position: sticky; top: 0; z-index: 1001;
-}
-.dd-mobile-btn {
-  width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
-  border: 1px solid rgba(255,255,255,0.5); border-radius: 6px;
-  background: transparent; color: #fff; cursor: pointer;
-}
-.dd-mobile-title { font-weight: 800; color: #fff; font-size: 16px; letter-spacing: 1px; }
-
-.dd-topbar {
-  height: 80px; background: #C0182A;
-  display: flex; align-items: center; padding: 0 32px; color: #fff;
-}
-.dd-topbar h1 { font-size: 24px; font-weight: 700; margin: 0; }
-
-.dd-content {
-  padding: 32px 32px 48px; max-width: 1300px;
-  margin: 0 auto; width: 100%; box-sizing: border-box;
-}
-@media (max-width: 640px) { .dd-content { padding: 20px 16px 40px; } }
-
-.dd-page-title-row {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 12px; flex-wrap: wrap; margin-bottom: 24px;
-}
-.dd-page-title { font-size: 26px; font-weight: 800; color: #111827; margin: 0; }
+/* Layout, header, judul & card: lihat adminPageLayout.css */
 
 .dd-btn-kelola-kk {
-  display: flex; align-items: center; gap: 7px;
-  padding: 10px 18px; border-radius: 8px;
-  border: 1.5px solid #C0182A; background: #fff;
-  font-size: 13px; font-weight: 700; color: #C0182A;
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 14px; border-radius: 7px;
+  border: 1px solid #C0182A; background: #fff;
+  font-size: 11.5px; font-weight: 600; color: #C0182A;
   cursor: pointer; transition: all 0.15s; white-space: nowrap;
 }
 .dd-btn-kelola-kk:hover { background: #FEF2F2; }
 
-.dd-card {
-  background: #fff; border: 1px solid #E2E8F0;
-  border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); overflow: hidden;
-}
-
 .dd-filter-bar {
-  display: flex; align-items: center; gap: 12px;
-  padding: 20px 24px; flex-wrap: wrap;
+  display: flex; align-items: center; gap: 10px;
+  padding: 16px 20px; flex-wrap: wrap;
 }
 .dd-search-wrap { position: relative; flex: 1; min-width: 220px; }
 .dd-search-icon {
@@ -66,17 +19,17 @@
   transform: translateY(-50%); color: #9CA3AF;
 }
 .dd-search-input {
-  width: 100%; padding: 9px 12px 9px 36px;
+  width: 100%; padding: 8px 10px 8px 34px;
   border: 1px solid #CBD5E1; border-radius: 8px;
-  font-size: 13px; color: #1E293B; outline: none; transition: border 0.15s;
+  font-size: 12px; color: #1E293B; outline: none; transition: border 0.15s;
   box-sizing: border-box;
 }
 .dd-search-input:focus { border-color: #C0182A; box-shadow: 0 0 0 3px rgba(192,24,42,0.1); }
 
 .dd-select {
-  padding: 9px 12px; border: 1px solid #CBD5E1; border-radius: 8px;
-  font-size: 13px; color: #1E293B; background: #fff; outline: none;
-  min-width: 190px; cursor: pointer;
+  padding: 8px 10px; border: 1px solid #CBD5E1; border-radius: 8px;
+  font-size: 12px; color: #1E293B; background: #fff; outline: none;
+  min-width: 180px; cursor: pointer;
 }
 .dd-select:focus { border-color: #C0182A; box-shadow: 0 0 0 3px rgba(192,24,42,0.1); }
 .dd-select:disabled { background: #F1F5F9; color: #9CA3AF; cursor: not-allowed; }
@@ -97,34 +50,34 @@
 .dd-th-center { text-align: center; }
 
 .dd-table td {
-  padding: 10px 10px; font-size: 12px; color: #1E293B;
+  padding: 7px 6px; font-size: 10.5px; color: #1E293B;
   border-bottom: 1px solid #F1F5F9; vertical-align: middle;
 }
 .dd-table tbody tr:last-child td { border-bottom: none; }
 .dd-table tbody tr:hover td { background: #FAFAFA; }
 
 .dd-td-center { text-align: center; }
-.dd-td-num  { font-weight: 700; color: #6B7280; font-size: 12px; }
-.dd-dosen-nama { font-weight: 700; color: #111827; font-size: 12px; }
-.dd-dosen-nip  { font-size: 10px; color: #6B7280; margin-top: 2px; }
-.dd-prodi-empty { font-size: 12px; color: #9CA3AF; }
+.dd-td-num  { font-weight: 700; color: #6B7280; font-size: 10.5px; }
+.dd-dosen-nama { font-weight: 700; color: #111827; font-size: 10.5px; }
+.dd-dosen-nip  { font-size: 9px; color: #6B7280; margin-top: 2px; }
+.dd-prodi-empty { font-size: 10.5px; color: #9CA3AF; }
 
 /* Badge Kelompok Keahlian */
 .dd-kk-badge {
   display: inline-flex; align-items: center; gap: 5px;
-  font-size: 10px; font-weight: 700; padding: 4px 10px;
-  border-radius: 8px; 
+  font-size: 9.5px; font-weight: 700; padding: 3px 8px;
+  border-radius: 6px; 
   background: #DBEAFE; color: #1E3A8A; 
   border: none; white-space: nowrap;
   margin-right: 5px;
 }
-.dd-jabatan-wrap { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
-.dd-jabatan-empty { color: #9CA3AF; font-size: 12px; }
+.dd-jabatan-wrap { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+.dd-jabatan-empty { color: #9CA3AF; font-size: 10.5px; }
 
 .dd-ketua-badge {
   display: inline-flex; align-items: center; gap: 4px;
-  font-size: 10px; font-weight: 700; padding: 4px 10px;
-  border-radius: 8px; white-space: nowrap; margin-top: 4px;
+  font-size: 9.5px; font-weight: 700; padding: 3px 8px;
+  border-radius: 6px; white-space: nowrap;
   border: none; 
   background: #FDE047; color: #713F12;
   box-shadow: 0 2px 4px rgba(253, 224, 71, 0.25); 
@@ -142,8 +95,8 @@
 
 .dd-btn-edit {
   display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 16px; border-radius: 6px;
-  font-size: 11px; font-weight: 700;
+  padding: 5px 12px; border-radius: 6px;
+  font-size: 10px; font-weight: 700;
   background: #C0182A; color: #fff;
   border: none; cursor: pointer; transition: background 0.15s; white-space: nowrap;
 }
@@ -173,7 +126,7 @@
   display: flex; flex-direction: column; align-items: center; gap: 8px;
   padding: 52px 0;
 }
-.dd-empty-text { font-size: 13px; color: #9CA3AF; }
+.dd-empty-text { font-size: 12px; color: #9CA3AF; }
 
 /* Modal & Utility Layout */
 .dd-modal-overlay {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Menu,
   GraduationCap,
@@ -12,12 +12,14 @@ import {
   Calendar,
   FileText,
   ArrowRight,
+  BellRing,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import SidebarMahasiswa from '../../components/sidebar/SidebarMahasiswa';
 import '../../style/css/mahasiswa/dashboard.css';
 import { useAuth } from '../../context/AuthContext';
 import { useStudent } from '../../context/StudentContext';
+import { getSidangRegistrationByStudentId, markInfoPenjadwalanRead } from '../../service/api';
 
 const formatDateShort = (d) => {
   if (!d) return '—';
@@ -58,6 +60,27 @@ const calculateCountdownLabel = (dateStr) => {
   return null;
 };
 
+// Format jadwal sidang (WIB)
+const formatTanggalWib = (iso) => {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' });
+};
+
+const formatWaktuSidang = (reg) => {
+  if (reg?.waktuMulai && reg?.waktuSelesai) return `${reg.waktuMulai} – ${reg.waktuSelesai} WIB`;
+  if (!reg?.tglSidang) return '—';
+  const d = new Date(reg.tglSidang);
+  if (Number.isNaN(d.getTime())) return '—';
+  return `${d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })} WIB`;
+};
+
+const formatLokasi = (ruang) => {
+  if (!ruang?.name) return null;
+  return ruang.gedung ? `${ruang.name} - ${ruang.gedung}` : ruang.name;
+};
+
 const DUMMY_DASHBOARD_DATA = {
   student: {
     namaLengkap: 'Kayla Saniyya Wardhany',
@@ -68,15 +91,6 @@ const DUMMY_DASHBOARD_DATA = {
     dosenWaliNama: 'Agatha Dinarah Sri Rumestri',
   },
   sidang: {
-    statusVariant: 'success',
-    statusLabel: 'Terjadwal',
-    tanggalSidang: '2026-12-08',
-    waktu: '09:00 – 11:00',
-    lokasi: 'Ruang Sidang FIF-304 - Gd. TULT Lt. 3',
-    pembimbing1: 'Dr. Ahmad Fauzi',
-    pembimbing2: 'Agatha Dinarah Sri Rumestri, M.T.',
-    penguji1: 'Dr. Rina Kusumawati, S.T., M.T.',
-    penguji2: 'Siti Aminah, M.T.',
     berkasSidang: '3/3 (Lolos)',
     catatanKehadiran: 'Hadir 15 menit lebih awal · Jas almamater',
     skema: 'Sidang Reguler',
@@ -204,8 +218,45 @@ const DashboardMahasiswa = () => {
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { student } = useStudent();
+  const mahasiswaId = student?.mahasiswaId || profile?.id || user?.id;
+
+  // Jadwal sidang yang dipublikasikan ke mahasiswa (bagian lain dashboard masih data contoh)
+  const [jadwal, setJadwal] = useState({ loading: true, error: false, reg: null });
+  const [isMarkingRead, setIsMarkingRead] = useState(false);
+
+  useEffect(() => {
+    if (!mahasiswaId) return undefined;
+    let active = true;
+    getSidangRegistrationByStudentId(mahasiswaId)
+      .then((res) => {
+        if (active) setJadwal({ loading: false, error: false, reg: res?.data ?? res ?? null });
+      })
+      .catch((err) => {
+        console.error('Gagal memuat jadwal sidang:', err);
+        if (active) setJadwal({ loading: false, error: true, reg: null });
+      });
+    return () => { active = false; };
+  }, [mahasiswaId]);
+
+  const reg = jadwal.reg;
+  // tglSidang null sampai periode dipublikasikan
+  const isJadwalTerbit = Boolean(reg?.isPublished && reg?.tglSidang);
+  const isInfoBaru = isJadwalTerbit && reg?.isInfoPenjadwalanReaded === false;
+
+  const handleTandaiDibaca = async () => {
+    if (!reg?.id || isMarkingRead) return;
+    setIsMarkingRead(true);
+    try {
+      await markInfoPenjadwalanRead(reg.id);
+      setJadwal((prev) => ({ ...prev, reg: { ...prev.reg, isInfoPenjadwalanReaded: true } }));
+    } catch (err) {
+      console.error('Gagal menandai info jadwal:', err);
+    } finally {
+      setIsMarkingRead(false);
+    }
+  };
 
   const dummy = DUMMY_DASHBOARD_DATA;
   const namaDisplay = student?.namaLengkap || user?.username || dummy.student.namaLengkap;
@@ -215,10 +266,23 @@ const DashboardMahasiswa = () => {
   const angkatanDisplay = student?.angkatan || dummy.student.angkatan;
   const dosenWaliDisplay = student?.dosenWaliNama || dummy.student.dosenWaliNama;
 
-  const tanggalSidangFormatted = formatDateShort(dummy.sidang.tanggalSidang);
-  const batasRevisiDate = addBusinessDays(dummy.sidang.tanggalSidang, 5);
-  const batasRevisiFormatted = formatDateShort(batasRevisiDate);
-  const countdownText = calculateCountdownLabel(dummy.sidang.tanggalSidang);
+  const tglSidang = isJadwalTerbit ? reg.tglSidang : null;
+  const tanggalSidangFormatted = jadwal.loading ? 'Memuat…' : formatTanggalWib(tglSidang);
+  const waktuFormatted = jadwal.loading ? 'Memuat…' : (isJadwalTerbit ? formatWaktuSidang(reg) : '—');
+  const batasRevisiFormatted = tglSidang ? formatDateShort(addBusinessDays(tglSidang, 5)) : '—';
+  const countdownText = tglSidang ? calculateCountdownLabel(tglSidang) : null;
+  const lokasiText = isJadwalTerbit ? (formatLokasi(reg.ruanganSidang) || 'Ruangan belum ditentukan') : null;
+  const sidangStatus = jadwal.loading
+    ? { variant: 'neutral', label: 'Memuat' }
+    : jadwal.error
+      ? { variant: 'danger', label: 'Gagal Dimuat' }
+      : isJadwalTerbit
+        ? { variant: 'success', label: countdownText ? 'Terjadwal' : 'Telah Dilaksanakan' }
+        : { variant: 'info', label: 'Belum Dipublikasikan' };
+  const pembimbing1Text = reg?.dosenPembimbing1?.name || '—';
+  const pembimbing2Text = reg?.dosenPembimbing2?.name || '—';
+  const penguji1Text = isJadwalTerbit ? (reg.dosenPenguji1?.name || 'Belum ditentukan') : '—';
+  const penguji2Text = isJadwalTerbit ? (reg.dosenPenguji2?.name || 'Belum ditentukan') : '—';
 
   const studentMetaItems = [
     nimDisplay ? `NIM ${nimDisplay}` : null,
@@ -268,13 +332,33 @@ const DashboardMahasiswa = () => {
                   <h2 className="dash-panel-title">Pelaksanaan Sidang</h2>
                 </div>
                 <StatusIndicator
-                  variant={dummy.sidang.statusVariant}
-                  label={dummy.sidang.statusLabel}
+                  variant={sidangStatus.variant}
+                  label={sidangStatus.label}
                   extraText={countdownText}
                 />
               </div>
 
               <div className="dash-panel-body">
+                {isInfoBaru && (
+                  <div className="dash-info-banner" role="status">
+                    <BellRing size={15} className="dash-info-banner-icon" />
+                    <span className="dash-info-banner-text">
+                      Jadwal sidang Anda sudah dipublikasikan atau baru diperbarui. Periksa tanggal, waktu, ruangan, dan dosen penguji.
+                    </span>
+                    <button type="button" className="dash-info-banner-btn" onClick={handleTandaiDibaca} disabled={isMarkingRead}>
+                      {isMarkingRead ? 'Menyimpan…' : 'Tandai sudah dibaca'}
+                    </button>
+                  </div>
+                )}
+
+                {!jadwal.loading && !isJadwalTerbit && (
+                  <p className="dash-schedule-empty">
+                    {jadwal.error
+                      ? 'Jadwal sidang tidak dapat dimuat. Silakan muat ulang halaman.'
+                      : 'Jadwal sidang akan tampil di sini setelah dipublikasikan oleh admin akademik.'}
+                  </p>
+                )}
+
                 <div className="dash-schedule-strip">
                   <div className="dash-schedule-cell">
                     <span className="dash-field-label">Tanggal Sidang</span>
@@ -282,7 +366,7 @@ const DashboardMahasiswa = () => {
                   </div>
                   <div className="dash-schedule-cell">
                     <span className="dash-field-label">Waktu</span>
-                    <span className="dash-field-value">{dummy.sidang.waktu}</span>
+                    <span className="dash-field-value">{waktuFormatted}</span>
                   </div>
                   <div className="dash-schedule-cell">
                     <span className="dash-field-label">Batas Revisi</span>
@@ -290,10 +374,12 @@ const DashboardMahasiswa = () => {
                   </div>
                 </div>
 
-                <div className="dash-location-row">
-                  <MapPin size={14} className="dash-location-icon" />
-                  <span>{dummy.sidang.lokasi}</span>
-                </div>
+                {lokasiText && (
+                  <div className="dash-location-row">
+                    <MapPin size={14} className="dash-location-icon" />
+                    <span>{lokasiText}</span>
+                  </div>
+                )}
 
                 <div className="dash-divider" />
 
@@ -302,19 +388,19 @@ const DashboardMahasiswa = () => {
                   <div className="dash-examiner-grid">
                     <div className="dash-examiner-item">
                       <span className="dash-field-label">Pembimbing 1</span>
-                      <span className="dash-field-value-sm">{dummy.sidang.pembimbing1}</span>
+                      <span className="dash-field-value-sm">{pembimbing1Text}</span>
                     </div>
                     <div className="dash-examiner-item">
                       <span className="dash-field-label">Pembimbing 2</span>
-                      <span className="dash-field-value-sm">{dummy.sidang.pembimbing2}</span>
+                      <span className="dash-field-value-sm">{pembimbing2Text}</span>
                     </div>
                     <div className="dash-examiner-item">
                       <span className="dash-field-label">Penguji 1</span>
-                      <span className="dash-field-value-sm">{dummy.sidang.penguji1}</span>
+                      <span className="dash-field-value-sm">{penguji1Text}</span>
                     </div>
                     <div className="dash-examiner-item">
                       <span className="dash-field-label">Penguji 2</span>
-                      <span className="dash-field-value-sm">{dummy.sidang.penguji2}</span>
+                      <span className="dash-field-value-sm">{penguji2Text}</span>
                     </div>
                   </div>
                 </div>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Eye, Edit, Trash2, X, UploadCloud, Menu, ChevronDown, ChevronUp, Download, AlertTriangle } from 'lucide-react';
+import { Search, Eye, Edit, Trash2, X, UploadCloud, ChevronDown, ChevronUp, Download, AlertTriangle, Layers } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import SidebarAdmin from '../../components/sidebar/SidebarAdmin';
+import AdminPageLayout from '../../components/admin/layout/AdminPageLayout';
 import CustomAlert from '../../components/common/CustomAlert';
 import {
   getAllTemplates,
@@ -31,7 +31,6 @@ const CATEGORIES = [
 ];
 
 const KelolaBerkas = () => {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [templates, setTemplates] = useState([]);
   const [loadingTable, setLoadingTable] = useState(false);
   
@@ -216,36 +215,39 @@ const KelolaBerkas = () => {
   const renderTableSection = (title, sectionKey, sectionData) => {
     const isOpen = openSections[sectionKey];
     return (
-      <div key={sectionKey} style={{ marginBottom: '20px', background: 'white', borderRadius: '12px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', overflow: 'hidden' }}>
+      <div key={sectionKey} style={{ background: 'white', borderRadius: '9px', boxShadow: '0 0.75px 2.25px rgba(0,0,0,0.1)', overflow: 'hidden' }}>
         <div 
           onClick={() => toggleSection(sectionKey)}
-          style={{ padding: '16px 20px', background: '#F8FAFC', borderBottom: isOpen ? '1px solid #E2E8F0' : 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}
+          style={{ padding: '12px 15px', background: '#F8FAFC', borderBottom: isOpen ? '1px solid #E2E8F0' : 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}
         >
-          <h3 style={{ margin: 0, fontSize: '16px', color: '#1E293B', fontWeight: 600 }}>
-            {title} <span style={{ fontSize: '13px', color: '#64748B', fontWeight: 400, marginLeft: '8px' }}>({sectionData.length} Berkas)</span>
-          </h3>
-          {isOpen ? <ChevronUp size={20} color="#64748B" /> : <ChevronDown size={20} color="#64748B" />}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Layers size={14} color="#C0182A" />
+            <h3 style={{ margin: 0, fontSize: '12px', color: '#1E293B', fontWeight: 600 }}>
+              {title} <span style={{ fontSize: '9.75px', color: '#64748B', fontWeight: 400, marginLeft: '6px' }}>({sectionData.length} Berkas)</span>
+            </h3>
+          </div>
+          {isOpen ? <ChevronUp size={15} color="#64748B" /> : <ChevronDown size={15} color="#64748B" />}
         </div>
 
         <AnimatePresence>
           {isOpen && (
             <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} style={{ overflow: 'hidden' }}>
-              <div style={{ overflowX: 'auto', padding: '0 20px 20px' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', marginTop: '10px' }}>
+              <div style={{ overflowX: 'auto', padding: '0 15px 15px' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', marginTop: '7.5px' }}>
                   <thead>
-                    <tr style={{ borderBottom: '1px solid #E2E8F0', color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>
-                      <th style={{ padding: '12px 16px', fontWeight: 600, width: '35%' }}>Nama Dokumen</th>
-                      <th style={{ padding: '12px 16px', fontWeight: 600, width: '25%' }}>Kategori Spesifik</th>
-                      <th style={{ padding: '12px 16px', fontWeight: 600, width: '20%' }}>Keterangan & Status</th>
-                      <th style={{ padding: '12px 16px', fontWeight: 600, width: '10%' }}>Template</th>
-                      <th style={{ padding: '12px 16px', fontWeight: 600, textAlign: 'center', width: '10%' }}>Aksi</th>
+                    <tr style={{ borderBottom: '1px solid #E2E8F0', color: '#64748B', fontSize: '9px', textTransform: 'uppercase' }}>
+                      <th style={{ padding: '9px 12px', fontWeight: 600, width: '35%' }}>Nama Dokumen</th>
+                      <th style={{ padding: '9px 12px', fontWeight: 600, width: '25%' }}>Kategori Spesifik</th>
+                      <th style={{ padding: '9px 12px', fontWeight: 600, width: '20%' }}>Keterangan & Status</th>
+                      <th style={{ padding: '9px 12px', fontWeight: 600, width: '10%' }}>Template</th>
+                      <th style={{ padding: '9px 12px', fontWeight: 600, textAlign: 'center', width: '10%' }}>Aksi</th>
                     </tr>
                   </thead>
                   <tbody>
                     {loadingTable ? (
-                      <tr><td colSpan={5} style={{ textAlign: 'center', padding: '30px', color: '#64748B' }}>Memuat data...</td></tr>
+                      <tr><td colSpan={5} style={{ textAlign: 'center', padding: '22.5px', color: '#64748B' }}>Memuat data...</td></tr>
                     ) : sectionData.length === 0 ? (
-                      <tr><td colSpan={5} style={{ textAlign: 'center', padding: '30px', color: '#64748B' }}>Belum ada persyaratan berkas di kategori ini.</td></tr>
+                      <tr><td colSpan={5} style={{ textAlign: 'center', padding: '22.5px', color: '#64748B' }}>Belum ada persyaratan berkas di kategori ini.</td></tr>
                     ) : (
                       sectionData.map((item) => {
                         const isPub = item.isPublish === true || item.isPublish === 'true';
@@ -254,40 +256,40 @@ const KelolaBerkas = () => {
                         
                         return (
                           <tr key={item.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                            <td style={{ padding: '16px' }}>
-                              <div style={{ fontWeight: 600, color: '#1E293B', fontSize: '14px' }}>{item.name}</div>
-                              <div style={{ fontSize: '12px', color: '#94A3B8', marginTop: '4px' }}>Terakhir diubah: {new Date(item.updatedAt || item.createdAt).toLocaleDateString('id-ID')}</div>
+                            <td style={{ padding: '12px' }}>
+                              <div style={{ fontWeight: 600, color: '#1E293B', fontSize: '10.5px' }}>{item.name}</div>
+                              <div style={{ fontSize: '9px', color: '#94A3B8', marginTop: '3px' }}>Terakhir diubah: {new Date(item.updatedAt || item.createdAt).toLocaleDateString('id-ID')}</div>
                             </td>
-                            <td style={{ padding: '16px', fontSize: '13px', color: '#475569' }}>{item.category}</td>
-                            <td style={{ padding: '16px', fontSize: '13px' }}>
-                              <div style={{ display: 'flex', flexDirection: 'row', gap: '20px', alignItems: 'center' }}>
-                                <label style={{ display: 'inline-flex', alignItems: 'center', cursor: 'pointer', gap: '8px' }}>
+                            <td style={{ padding: '12px', fontSize: '9.75px', color: '#475569' }}>{item.category}</td>
+                            <td style={{ padding: '12px', fontSize: '9.75px' }}>
+                              <div style={{ display: 'flex', flexDirection: 'row', gap: '15px', alignItems: 'center' }}>
+                                <label style={{ display: 'inline-flex', alignItems: 'center', cursor: 'pointer', gap: '6px' }}>
                                   <input type="checkbox" checked={isPub} onChange={() => handleTogglePublish(item)} style={{ display: 'none' }} />
-                                  <div style={{ position: 'relative', width: '36px', height: '20px', background: isPub ? '#16A34A' : '#CBD5E1', borderRadius: '999px', transition: 'background 0.3s' }}>
-                                    <div style={{ position: 'absolute', top: '2px', left: isPub ? '18px' : '2px', width: '16px', height: '16px', background: 'white', borderRadius: '50%', transition: 'left 0.3s', boxShadow: '0 1px 2px rgba(0,0,0,0.2)' }} />
+                                  <div style={{ position: 'relative', width: '27px', height: '15px', background: isPub ? '#16A34A' : '#CBD5E1', borderRadius: '999px', transition: 'background 0.3s' }}>
+                                    <div style={{ position: 'absolute', top: '1.5px', left: isPub ? '13.5px' : '1.5px', width: '12px', height: '12px', background: 'white', borderRadius: '50%', transition: 'left 0.3s', boxShadow: '0 0.75px 1.5px rgba(0,0,0,0.2)' }} />
                                   </div>
-                                  <span style={{ fontSize: '12px', fontWeight: 600, color: isPub ? '#16A34A' : '#64748B' }}>{isPub ? 'Aktif' : 'Non-Aktif'}</span>
+                                  <span style={{ fontSize: '9px', fontWeight: 600, color: isPub ? '#16A34A' : '#64748B' }}>{isPub ? 'Aktif' : 'Non-Aktif'}</span>
                                 </label>
-                                <label style={{ display: 'inline-flex', alignItems: 'center', cursor: 'pointer', gap: '8px' }}>
+                                <label style={{ display: 'inline-flex', alignItems: 'center', cursor: 'pointer', gap: '6px' }}>
                                   <input type="checkbox" checked={isReq} onChange={() => handleToggleRequired(item)} style={{ display: 'none' }} />
-                                  <div style={{ position: 'relative', width: '36px', height: '20px', background: isReq ? '#DC2626' : '#CBD5E1', borderRadius: '999px', transition: 'background 0.3s' }}>
-                                    <div style={{ position: 'absolute', top: '2px', left: isReq ? '18px' : '2px', width: '16px', height: '16px', background: 'white', borderRadius: '50%', transition: 'left 0.3s', boxShadow: '0 1px 2px rgba(0,0,0,0.2)' }} />
+                                  <div style={{ position: 'relative', width: '27px', height: '15px', background: isReq ? '#DC2626' : '#CBD5E1', borderRadius: '999px', transition: 'background 0.3s' }}>
+                                    <div style={{ position: 'absolute', top: '1.5px', left: isReq ? '13.5px' : '1.5px', width: '12px', height: '12px', background: 'white', borderRadius: '50%', transition: 'left 0.3s', boxShadow: '0 0.75px 1.5px rgba(0,0,0,0.2)' }} />
                                   </div>
-                                  <span style={{ fontSize: '12px', fontWeight: 600, color: isReq ? '#DC2626' : '#64748B' }}>{isReq ? 'Wajib' : 'Opsional'}</span>
+                                  <span style={{ fontSize: '9px', fontWeight: 600, color: isReq ? '#DC2626' : '#64748B' }}>{isReq ? 'Wajib' : 'Opsional'}</span>
                                 </label>
                               </div>
                             </td>
-                            <td style={{ padding: '16px' }}>
+                            <td style={{ padding: '12px' }}>
                               {hasFile ? (
-                                <button onClick={() => handleOpenPreview(item)} style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#C0182A', fontSize: '13px', textDecoration: 'none', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer' }}>
-                                  <Eye size={14} /> Lihat PDF
+                                <button onClick={() => handleOpenPreview(item)} style={{ display: 'flex', alignItems: 'center', gap: '4.5px', color: '#C0182A', fontSize: '9.75px', textDecoration: 'none', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer' }}>
+                                  <Eye size={10} /> Lihat PDF
                                 </button>
                               ) : (
-                                <span style={{ color: '#94A3B8', fontSize: '13px' }}>-</span>
+                                <span style={{ color: '#94A3B8', fontSize: '9.75px' }}>-</span>
                               )}
                             </td>
-                            <td style={{ padding: '16px', textAlign: 'center' }}>
-                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', justifyContent: 'center' }}>
+                            <td style={{ padding: '12px', textAlign: 'center' }}>
+                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', justifyContent: 'center' }}>
                                 <button
                                   onClick={() => handleOpenEditModal(item)}
                                   style={{
@@ -295,15 +297,15 @@ const KelolaBerkas = () => {
                                     border: 'none',
                                     cursor: 'pointer',
                                     color: '#475569',
-                                    padding: '8px',
-                                    borderRadius: '8px',
+                                    padding: '6px',
+                                    borderRadius: '6px',
                                     display: 'inline-flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
                                   }}
                                   title="Edit Berkas"
                                 >
-                                  <Edit size={16} />
+                                  <Edit size={12} />
                                 </button>
                                 <button
                                   onClick={() => handleOpenDeleteConfirm(item)}
@@ -312,15 +314,15 @@ const KelolaBerkas = () => {
                                     border: 'none',
                                     cursor: 'pointer',
                                     color: '#DC2626',
-                                    padding: '8px',
-                                    borderRadius: '8px',
+                                    padding: '6px',
+                                    borderRadius: '6px',
                                     display: 'inline-flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
                                   }}
                                   title="Hapus Berkas"
                                 >
-                                  <Trash2 size={16} />
+                                  <Trash2 size={12} />
                                 </button>
                               </div>
                             </td>
@@ -339,27 +341,14 @@ const KelolaBerkas = () => {
   };
 
   return (
-    <div className="sk-page-root" style={{ display: 'flex', minHeight: '100vh', background: '#F8FAFC' }}>
-      <SidebarAdmin isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-
-      <div className="sk-main-content" style={{ flex: 1, minWidth: 0, overflowX: 'hidden', display: 'flex', flexDirection: 'column' }}>
-        <div className="mobile-menu-bar" style={{ display: 'none' }}>
-          <button onClick={() => setSidebarOpen(true)} className="mobile-menu-btn"><Menu size={20} /></button>
-          <span className="mobile-menu-title">SIMTA</span>
-        </div>
-
-        <div className="page-wrapper" style={{ zoom: 0.75, transformOrigin: 'top left' }}>
-          <div className="top-bar-red" style={{ padding: '20px 30px', background: '#C0182A', color: 'white' }}>
-            <h1 style={{ margin: 0, fontSize: '24px' }}>Manajemen Dokumen</h1>
-          </div>
-
-          <div className="content-container" style={{ padding: '30px', flex: 1 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+    <>
+      <AdminPageLayout title="Manajemen Dokumen">
+            <div className="apl-header-row">
               <div>
-                <p style={{ margin: 0, fontSize: '13px', color: '#64748B' }}>Beranda / Manajemen Data / Persyaratan Berkas</p>
-                <h2 style={{ margin: '8px 0 0', fontSize: '20px', color: '#1E293B' }}>Formulir Verifikasi Berkas</h2>
+                <p className="apl-breadcrumb">Beranda / Manajemen Data / Persyaratan Berkas</p>
+                <h2 className="apl-title">Formulir Verifikasi Berkas</h2>
               </div>
-              <button onClick={handleOpenAddModal} style={{ background: '#C0182A', color: 'white', border: 'none', padding: '10px 20px', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <button onClick={handleOpenAddModal} className="apl-btn-primary">
                 + Tambah Persyaratan Berkas
               </button>
             </div>
@@ -367,9 +356,7 @@ const KelolaBerkas = () => {
             {renderTableSection("Berkas Permohonan SKTA", "skta", sktaTemplates)}
             {renderTableSection("Berkas Kegiatan Sidang", "sidang", sidangTemplates)}
             {renderTableSection("Berkas Pendaftaran Yudisium", "yudisium", yudisiumTemplates)}
-          </div>
-        </div>
-      </div>
+      </AdminPageLayout>
 
       <AnimatePresence>
         {previewModal.isOpen && (
@@ -536,11 +523,8 @@ const KelolaBerkas = () => {
           box-sizing: border-box !important;
         }
         @media (min-width: 992px) {
-          .sk-main-content {
-            margin-left: 240px;
-          }
           .modal-overlay {
-            padding-left: 240px !important; /* Menyesuaikan posisi tengah modal agar tidak tertutup sidebar */
+            padding-left: var(--sidebar-width, 240px) !important; /* Menyesuaikan posisi tengah modal agar tidak tertutup sidebar */
           }
         }
 
@@ -635,7 +619,7 @@ const KelolaBerkas = () => {
           opacity: 0.7;
         }
       `}</style>
-    </div>
+    </>
   );
 };
 

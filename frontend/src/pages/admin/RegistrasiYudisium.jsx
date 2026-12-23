@@ -1,27 +1,30 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, ChevronLeft, ChevronRight, Menu, GraduationCap, CheckCircle2, RefreshCw, Loader, ChevronDown, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, GraduationCap, CheckCircle2, RefreshCw, Loader, ChevronDown, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import SidebarAdmin from '../../components/sidebar/SidebarAdmin';
+import AdminPageLayout from '../../components/admin/layout/AdminPageLayout';
 import CustomAlert from '../../components/common/CustomAlert';
 import { useAuth } from '../../context/AuthContext';
-import { getAllYudisiumRegistrations, getYudisiumPeriods } from '../../service/api';
-import { determineYudisiumStatus, STATUS_YUDISIUM, YUDISIUM_STATUS_CONFIG } from '../../components/admin/yudisium/Yudisiumstatushelper';
+import { getAllYudisiumRegistrations, getYudisiumPeriods, getStudyPrograms } from '../../service/api';
+import { determineAdminYudisiumStatus, STATUS_YUDISIUM, YUDISIUM_STATUS_CONFIG, VERIFIED_YUDISIUM_STATUSES, buildPelaksanaanByPendaftaranMap, getPelaksanaanPeriodOfRegistration } from '../../components/admin/yudisium/Yudisiumstatushelper';
 import VerifikasiYudisiumModal from '../../components/admin/yudisium/VerifikasiYudisiumModal';
-import '../../style/css/admin/RegistrasiSidang.css'; 
+import { isPelaksanaanYudisiumSelesai } from '../../utils/predikatYudisium';
+import '../../style/css/admin/Registrasisidang.css';
 
+// Tab '' (default) = belum diverifikasi; data terverifikasi lewat filter status
+// Urutan tab sesuai alur: verifikasi -> revisi -> menunggu sidang -> hasil ditetapkan
 const FILTER_TABS = [
-  { key: '',                                   label: 'Semua'                },
-  { key: STATUS_YUDISIUM.DALAM_PROSES,         label: 'Dalam Proses'         },
-  { key: STATUS_YUDISIUM.PERLU_REVISI,         label: 'Perlu Revisi'         },
-  { key: STATUS_YUDISIUM.REVISI_DIPERBARUI,    label: 'Revisi Diperbarui'    },
-  { key: STATUS_YUDISIUM.SIAP_YUDISIUM,        label: 'Siap Yudisium'        },
-  { key: STATUS_YUDISIUM.PENDAFTARAN_DITERIMA, label: 'Pendaftaran Diterima' },
+  { key: '',                                label: 'Belum Diverifikasi'       },
+  { key: STATUS_YUDISIUM.DALAM_PROSES,      label: 'Dalam Proses'             },
+  { key: STATUS_YUDISIUM.PERLU_REVISI,      label: 'Perlu Revisi'                   },
+  { key: STATUS_YUDISIUM.REVISI_DIPERBARUI, label: 'Revisi Diperbarui'        },
+  { key: STATUS_YUDISIUM.MENUNGGU_SIDANG,   label: 'Menunggu Sidang Yudisium' },
+  { key: STATUS_YUDISIUM.SIAP_YUDISIUM,     label: 'Hasil Sidang Ditetapkan'  },
 ];
 
+// Menunggu aksi admin: pendaftaran baru & revisi yang sudah diperbarui mahasiswa
 const UNVERIFIED_STATUSES = [
   STATUS_YUDISIUM.DALAM_PROSES,
-  STATUS_YUDISIUM.PERLU_REVISI,
   STATUS_YUDISIUM.REVISI_DIPERBARUI,
 ];
 
@@ -29,13 +32,28 @@ const STATUS_SORT_ORDER = {
   [STATUS_YUDISIUM.DALAM_PROSES]         : 1,
   [STATUS_YUDISIUM.REVISI_DIPERBARUI]    : 2,
   [STATUS_YUDISIUM.PERLU_REVISI]         : 3,
-  [STATUS_YUDISIUM.SIAP_YUDISIUM]        : 4,
-  [STATUS_YUDISIUM.PENDAFTARAN_DITERIMA] : 5,
+  [STATUS_YUDISIUM.MENUNGGU_SIDANG]      : 4,
+  [STATUS_YUDISIUM.SIAP_YUDISIUM]        : 5,
+  [STATUS_YUDISIUM.PENDAFTARAN_DITERIMA] : 6,
 };
 
 const PAGE_SIZE = 8;
 
-const PRODI_LIST = [
+// Periode default saat filter kosong (sama dengan BE): isOpen terbaru -> berakhir terbaru -> paling awal
+const pickDefaultPendaftaranPeriod = (regPeriods = []) => {
+  const time = (v) => (v ? new Date(v).getTime() : 0);
+  const open = regPeriods.filter(p => p.isOpen).sort((a, b) => time(b.updatedAt) - time(a.updatedAt));
+  if (open.length) return open[0];
+  const now = Date.now();
+  const ended = regPeriods
+    .filter(p => p.endDate && time(p.endDate) <= now)
+    .sort((a, b) => (time(b.endDate) - time(a.endDate)) || (time(b.createdAt) - time(a.createdAt)));
+  if (ended.length) return ended[0];
+  return [...regPeriods].sort((a, b) => (time(a.startDate) - time(b.startDate)) || (time(b.createdAt) - time(a.createdAt)))[0] ?? null;
+};
+
+// Fallback jika GET /api/study-programs gagal
+const PRODI_LIST_FALLBACK = [
   'S1 Informatika', 'S1 Rekayasa Perangkat Lunak (Software Engineering)', 'S1 Sains Data (Data Science)',
   'S1 Teknik Telekomunikasi', 'S1 Teknik Elektro', 'S1 Teknik Biomedis', 'S1 Teknik Industri',
   'S1 Sistem Informasi', 'S1 Teknik Logistik', 'S1 Teknologi Pangan', 'S1 Desain Komunikasi Visual (DKV)',
@@ -226,9 +244,16 @@ const PeriodeFilterDropdown = ({ options, selected, onSelect, onClear }) => {
             <div className="vs-prodi-empty">Belum ada data periode pendaftaran yudisium.</div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-              <label
+              <div
                 className="vs-prodi-option"
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  onClear();
+                  setOpen(false);
+                }}
                 style={{
+                  cursor: 'pointer',
                   fontWeight: !selected ? 700 : 400,
                   backgroundColor: !selected ? '#FEF2F2' : 'transparent',
                   color: !selected ? '#C0182A' : '#374151',
@@ -236,26 +261,24 @@ const PeriodeFilterDropdown = ({ options, selected, onSelect, onClear }) => {
                   padding: '6px 8px',
                 }}
               >
-                <input
-                  type="radio"
-                  name="yudisium-periode-radio"
-                  checked={!selected}
-                  onChange={() => {
-                    onClear();
-                    setOpen(false);
-                  }}
-                />
                 <span>Default (Periode Aktif/Terbaru)</span>
-              </label>
+              </div>
 
               {options.map((p) => {
                 const isSelected = selected === p.id;
                 const periodLabel = p.name?.includes(p.period) ? p.name : `${p.name} ${p.period || ''}`.trim();
                 return (
-                  <label
+                  <div
                     key={p.id}
                     className="vs-prodi-option"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      onSelect(p.id);
+                      setOpen(false);
+                    }}
                     style={{
+                      cursor: 'pointer',
                       fontWeight: isSelected ? 700 : 400,
                       backgroundColor: isSelected ? '#FEF2F2' : 'transparent',
                       color: isSelected ? '#C0182A' : '#374151',
@@ -263,15 +286,6 @@ const PeriodeFilterDropdown = ({ options, selected, onSelect, onClear }) => {
                       padding: '6px 8px',
                     }}
                   >
-                    <input
-                      type="radio"
-                      name="yudisium-periode-radio"
-                      checked={isSelected}
-                      onChange={() => {
-                        onSelect(p.id);
-                        setOpen(false);
-                      }}
-                    />
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       {periodLabel}
                       {p.isOpen && (
@@ -288,8 +302,22 @@ const PeriodeFilterDropdown = ({ options, selected, onSelect, onClear }) => {
                           Aktif
                         </span>
                       )}
+                      {!p.isOpen && p.startDate && new Date(p.startDate) > new Date() && (
+                        <span
+                          style={{
+                            fontSize: 9,
+                            padding: '1px 6px',
+                            borderRadius: 4,
+                            background: '#EFF6FF',
+                            color: '#1D4ED8',
+                            fontWeight: 700,
+                          }}
+                        >
+                          Akan Datang
+                        </span>
+                      )}
                     </span>
-                  </label>
+                  </div>
                 );
               })}
             </div>
@@ -325,13 +353,16 @@ const SortableHeader = ({ label, field, sort, onSort, style }) => {
 };
 
 const RegistrasiYudisium = () => {
-  const { user, profile, logout } = useAuth();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { user, logout } = useAuth();
 
   const [registrations,     setRegistrations]     = useState([]);
   const [periodMap,         setPeriodMap]         = useState({});
   const [periodList,        setPeriodList]        = useState([]);
   const [prodiMap,          setProdiMap]          = useState({});
+  const [prodiOptions,      setProdiOptions]      = useState(PRODI_LIST_FALLBACK);
+  const [pelaksanaanByPendaftaran, setPelaksanaanByPendaftaran] = useState({});
+  // Periode pendaftaran yang ditampilkan (filter atau default BE)
+  const [viewRegPeriodId, setViewRegPeriodId] = useState('');
 
   const [loading,           setLoading]           = useState(true);
   const [search,            setSearch]            = useState('');
@@ -344,16 +375,22 @@ const RegistrasiYudisium = () => {
   const [alert,             setAlert]             = useState({ show: false, type: '', title: '', message: '' });
 
   const [selectedReg, setSelectedReg] = useState(null);
+  const [modalInitialStep, setModalInitialStep] = useState(1);
 
   const showAlert = useCallback((type, title, message) => {
     setAlert({ show: true, type, title, message });
     setTimeout(() => setAlert(p => ({ ...p, show: false })), 4000);
   }, []);
 
-  const handleModalSaved = useCallback(() => {
+  const openModal = useCallback((reg, initialStep = 1) => {
+    setModalInitialStep(initialStep);
+    setSelectedReg(reg);
+  }, []);
+
+  const handleModalSaved = useCallback((msg) => {
     setSelectedReg(null);
     fetchAll(selectedPeriodId);
-    showAlert('success', 'Berhasil', 'Verifikasi berkas berhasil disimpan.');
+    showAlert('success', 'Berhasil', typeof msg === 'string' && msg ? msg : 'Verifikasi berkas berhasil disimpan.');
   }, [selectedPeriodId, showAlert]);
 
   useEffect(() => {
@@ -364,45 +401,85 @@ const RegistrasiYudisium = () => {
   const fetchAll = useCallback(async (periodId = selectedPeriodId) => {
     setLoading(true);
     try {
-      const params = {};
-      if (periodId) {
-        params.yudisiumRegistrationPeriodId = periodId;
-      }
-      const list    = await getAllYudisiumRegistrations(params);
-      const allList = list ?? [];
-
-      const visible = allList.filter((r) => {
-        const hasResponse = !!(r.message || r.isEdit || r.yudisiumPeriodId);
-        return !r.isDraft || hasResponse;
-      });
-
+      // Respons berupa pasangan { pendaftaran, pelaksanaan }
       const allPeriods = await getYudisiumPeriods().catch(() => []);
       const prdMap = {};
       const regPeriods = [];
+      const execPeriods = [];
+      const pushUnique = (arr, p) => { if (!arr.some(x => x.id === p.id)) arr.push(p); };
       (allPeriods ?? []).forEach(item => {
         if (!item) return;
         if (item.pendaftaran || item.pelaksanaan) {
           if (item.pendaftaran?.id) {
             prdMap[item.pendaftaran.id] = item.pendaftaran;
-            if (!regPeriods.some(p => p.id === item.pendaftaran.id)) {
-              regPeriods.push(item.pendaftaran);
-            }
+            pushUnique(regPeriods, item.pendaftaran);
           }
           if (item.pelaksanaan?.id) {
             prdMap[item.pelaksanaan.id] = item.pelaksanaan;
+            pushUnique(execPeriods, item.pelaksanaan);
           }
         } else if (item.id) {
           prdMap[item.id] = item;
-          if (!item.category || item.category.toLowerCase().includes('pendaftaran')) {
-            if (!regPeriods.some(p => p.id === item.id)) {
-              regPeriods.push(item);
-            }
-          }
+          if (!item.category || item.category.toLowerCase().includes('pendaftaran')) pushUnique(regPeriods, item);
+          else pushUnique(execPeriods, item);
         }
       });
+
+      const pairMap = buildPelaksanaanByPendaftaranMap(allPeriods);
+      // Kebalikan pairMap: id pelaksanaan -> id pendaftaran
+      const pendaftaranByPelaksanaan = {};
+      Object.entries(pairMap).forEach(([regId, pel]) => { pendaftaranByPelaksanaan[pel.id] = regId; });
+
+      // Pilihan filter: periode lewat & berjalan, plus periode mendatang yang punya pelaksanaan (tujuan pindah)
+      const now = new Date();
+      const filterOptions = regPeriods
+        .filter(p => !p.startDate || new Date(p.startDate) <= now || pairMap[p.id])
+        .sort((a, b) => new Date(b.startDate || 0) - new Date(a.startDate || 0));
+      const filterOptionIds = new Set(filterOptions.map(p => p.id));
+
+      // 1) Mahasiswa yang mendaftar di periode ini (tanpa filter: periode default BE)
+      const listByReg = (await getAllYudisiumRegistrations(
+        periodId ? { yudisiumRegistrationPeriodId: periodId } : {},
+      )) ?? [];
+
+      // Periode yang ditampilkan: pilihan admin, atau default BE
+      const viewRegId = periodId
+        || listByReg.find(r => r.yudisiumRegistrationPeriodId)?.yudisiumRegistrationPeriodId
+        || pickDefaultPendaftaranPeriod(regPeriods)?.id
+        || '';
+      const viewPelaksanaanId = viewRegId ? (pairMap[viewRegId]?.id ?? null) : null;
+
+      // 2) Mahasiswa dengan periode pelaksanaan = pasangan periode ini (termasuk pindahan); terpisah karena BE memakai AND
+      const listByPelaksanaan = viewPelaksanaanId
+        ? ((await getAllYudisiumRegistrations({ yudisiumPeriodId: viewPelaksanaanId })) ?? [])
+        : [];
+
+      // Gabungkan tanpa duplikat (kunci: id)
+      const mergedMap = new Map();
+      [...listByReg, ...listByPelaksanaan].forEach(r => {
+        if (r?.id && !mergedMap.has(r.id)) mergedMap.set(r.id, r);
+      });
+
+      // Mahasiswa pindahan hanya tampil di periode tujuan (bila periode tujuan ada di filter)
+      const belongsToView = (r) => {
+        if (!r.yudisiumPeriodId) return true;
+        if (r.yudisiumPeriodId === viewPelaksanaanId) return true;
+        const targetRegId = pendaftaranByPelaksanaan[r.yudisiumPeriodId];
+        return !(targetRegId && targetRegId !== viewRegId && filterOptionIds.has(targetRegId));
+      };
+
+      const visible = [...mergedMap.values()]
+        .filter(belongsToView)
+        .filter((r) => {
+          const hasResponse = !!(r.message || r.isEdit || r.yudisiumPeriodId);
+          return !r.isDraft || hasResponse;
+        });
+
       setPeriodMap(prdMap);
-      setPeriodList(regPeriods);
-      
+      setPeriodList(filterOptions);
+      setPelaksanaanByPendaftaran(pairMap);
+      setViewRegPeriodId(viewRegId);
+
       const prMap = {};
       visible.forEach(r => {
         const m = r.mahasiswa || r.student;
@@ -424,11 +501,40 @@ const RegistrasiYudisium = () => {
     if (user?.role === 'ADMIN') fetchAll('');
   }, [user]);
 
+  useEffect(() => {
+    getStudyPrograms({ limit: 100 })
+      .then(res => {
+        const list = Array.isArray(res) ? res : (res?.data ?? []);
+        const names = list.map(p => p?.name).filter(Boolean).sort((a, b) => a.localeCompare(b, 'id'));
+        if (names.length > 0) setProdiOptions(names);
+      })
+      .catch(() => { /* tetap pakai fallback */ });
+  }, []);
+
   const getStatus = useCallback((reg) => {
     const periodId = reg.yudisiumPeriodId ?? null;
     const period   = periodId ? (periodMap[periodId] ?? null) : null;
-    return determineYudisiumStatus(reg, null, period);
+    return determineAdminYudisiumStatus(reg, period);
   }, [periodMap]);
+
+  // Periode pelaksanaan registrasi: yudisiumPeriodId, atau pasangan periode pendaftaran
+  const getPelaksanaanPeriod = useCallback(
+    (reg) => getPelaksanaanPeriodOfRegistration(reg, pelaksanaanByPendaftaran, periodMap),
+    [pelaksanaanByPendaftaran, periodMap],
+  );
+
+  // Pindahan dari periode lain ke periode yang sedang ditampilkan
+  const getMovedFromPeriod = useCallback((reg) => {
+    const regPeriodId = reg.yudisiumRegistrationPeriodId;
+    if (!regPeriodId || !viewRegPeriodId || regPeriodId === viewRegPeriodId) return null;
+    return periodMap[regPeriodId] ?? { id: regPeriodId, name: 'periode lain' };
+  }, [periodMap, viewRegPeriodId]);
+
+  // "Set Periode": status Menunggu Sidang Yudisium & periode pelaksanaan berakhir
+  const canSetPeriode = useCallback((reg, status) => {
+    if (status !== STATUS_YUDISIUM.MENUNGGU_SIDANG) return false;
+    return isPelaksanaanYudisiumSelesai(getPelaksanaanPeriod(reg));
+  }, [getPelaksanaanPeriod]);
 
   const getProdiName = useCallback((reg) => {
     const m = reg.mahasiswa || reg.student;
@@ -512,8 +618,8 @@ const RegistrasiYudisium = () => {
 
   useEffect(() => setCurrentPage(1), [searchDebounced, filterStatus, selectedProdis, selectedPeriodId]);
 
-  const countAll    = registrations.length;
   const countStatus = (s) => registrations.filter(r => getStatus(r) === s).length;
+  const countUnverified = registrations.filter(r => UNVERIFIED_STATUSES.includes(getStatus(r))).length;
 
   const fmtDate = (iso) => {
     if (!iso) return '-';
@@ -521,24 +627,14 @@ const RegistrasiYudisium = () => {
   };
 
   return (
-    <div className="vs-root">
-      <SidebarAdmin isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+    <>
+      <AdminPageLayout title="Verifikasi Yudisium" width="wide">
+            <div>
+              <h2 className="apl-title">Data Pendaftaran Yudisium</h2>
+              <p className="apl-subtitle">Periksa kelengkapan berkas dan tetapkan status pendaftaran yudisium mahasiswa.</p>
+            </div>
 
-      <div className="vs-main">
-        <div className="vs-mobile-bar">
-          <button className="vs-mobile-btn" onClick={() => setSidebarOpen(true)}>
-            <Menu size={20} />
-          </button>
-          <span className="vs-mobile-title">SIMTA</span>
-        </div>
-
-        <div className="vs-page-wrapper">
-          <div className="vs-topbar"><h1>Verifikasi Yudisium</h1></div>
-
-          <div className="vs-content">
-            <h2 className="vs-page-title">Daftar Registrasi Yudisium Mahasiswa</h2>
-
-            <section className="vs-card">
+            <section className="apl-card">
               {/* Filter bar */}
               <div className="vs-filter-bar">
                 <div className="vs-search-wrap">
@@ -559,7 +655,7 @@ const RegistrasiYudisium = () => {
               {/* Status tabs */}
               <div className="vs-status-tabs">
                 {FILTER_TABS.map(({ key, label }) => {
-                  const count = key === '' ? countAll : countStatus(key);
+                  const count = key === '' ? countUnverified : countStatus(key);
                   return (
                     <button
                       key={key}
@@ -570,7 +666,7 @@ const RegistrasiYudisium = () => {
                     </button>
                   );
                 })}
-                <ProdiFilterDropdown options={PRODI_LIST} selected={selectedProdis} onToggle={toggleProdiFilter} onClear={clearProdiFilter} />
+                <ProdiFilterDropdown options={prodiOptions} selected={selectedProdis} onToggle={toggleProdiFilter} onClear={clearProdiFilter} />
                 <PeriodeFilterDropdown
                   options={periodList}
                   selected={selectedPeriodId}
@@ -583,7 +679,7 @@ const RegistrasiYudisium = () => {
 
               {/* Table */}
               <div className="vs-table-wrap">
-                <table className="vs-table">
+                <table className="vs-table apl-table apl-table--compact">
                   <thead>
                     <tr>
                       <th style={{ width: 44 }}>NO</th>
@@ -626,8 +722,8 @@ const RegistrasiYudisium = () => {
                       paginated.map((reg, idx) => {
                         const status    = getStatus(reg);
                         const prodiName = getProdiName(reg);
-                        const isVerified = status === STATUS_YUDISIUM.SIAP_YUDISIUM
-                                        || status === STATUS_YUDISIUM.PENDAFTARAN_DITERIMA;
+                        const isVerified = VERIFIED_YUDISIUM_STATUSES.includes(status);
+                        const movedFrom = getMovedFromPeriod(reg);
 
                         const m = reg.mahasiswa || reg.student;
                         return (
@@ -648,18 +744,34 @@ const RegistrasiYudisium = () => {
                             <td><CumlaudeBadge cumlaude={reg.pengajuanCumlaude} /></td>
                             <td className="vs-td-center"><StatusBadge status={status} /></td>
                             <td>
-                              {reg.yudisiumPeriodId && periodMap[reg.yudisiumPeriodId]
-                                ? <span className="vs-period-text">{periodMap[reg.yudisiumPeriodId].name}</span>
+                              {isVerified && getPelaksanaanPeriod(reg)?.name
+                                ? <span className="vs-period-text">{getPelaksanaanPeriod(reg).name}</span>
                                 : <span className="vs-period-empty">-</span>
                               }
+                              {movedFrom && (
+                                <div
+                                  title={`Mendaftar di ${movedFrom.name}, dipindahkan ke periode pelaksanaan ini`}
+                                  style={{ marginTop: 4, display: 'block', width: 'fit-content', fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 4, background: '#FFF7ED', color: '#C2410C', border: '1px solid #FED7AA', whiteSpace: 'nowrap' }}
+                                >
+                                  Dipindahkan dari {movedFrom.name}
+                                </div>
+                              )}
                             </td>
                             <td className="vs-td-date">{fmtDate(getSubmitDate(reg))}</td>
                             <td className="vs-td-center">
-                              {isVerified ? (
-                                <button 
-                                  className="vs-btn-verified" 
+                              {canSetPeriode(reg, status) ? (
+                                <button
+                                  className="vs-btn-verif"
+                                  onClick={() => openModal(reg, 3)}
+                                  title="Periode pelaksanaan yudisium sudah berakhir — tetapkan hasil & predikat"
+                                >
+                                  Set Periode
+                                </button>
+                              ) : isVerified ? (
+                                <button
+                                  className="vs-btn-verified"
                                   style={{ cursor: 'pointer' }}
-                                  onClick={() => setSelectedReg(reg)}
+                                  onClick={() => openModal(reg, status === STATUS_YUDISIUM.SIAP_YUDISIUM ? 3 : 1)}
                                   title="Lihat Detail Verifikasi"
                                 >
                                   <CheckCircle2 size={12} />Terverifikasi
@@ -667,7 +779,7 @@ const RegistrasiYudisium = () => {
                               ) : (
                                 <button
                                   className="vs-btn-verif"
-                                  onClick={() => setSelectedReg(reg)}
+                                  onClick={() => openModal(reg, 1)}
                                 >
                                   {status === STATUS_YUDISIUM.REVISI_DIPERBARUI ? 'Tinjau Revisi' : 'Verifikasi'}
                                 </button>
@@ -697,9 +809,7 @@ const RegistrasiYudisium = () => {
                 </div>
               )}
             </section>
-          </div>
-        </div>
-      </div>
+      </AdminPageLayout>
 
       {/* Alert toast */}
       <AnimatePresence>
@@ -714,15 +824,16 @@ const RegistrasiYudisium = () => {
         {selectedReg && (
           <VerifikasiYudisiumModal
             registration={selectedReg}
-            academicStaffId={profile?.id || user?.id}
-            periodMap={Object.fromEntries(Object.entries(periodMap).filter(([_, p]) => p.category === 'yudisium'))}
+            pelaksanaanPeriod={getPelaksanaanPeriod(selectedReg)}
+            initialStep={modalInitialStep}
             onClose={() => setSelectedReg(null)}
             onSaved={handleModalSaved}
-            isReadOnly={getStatus(selectedReg) === STATUS_YUDISIUM.SIAP_YUDISIUM || getStatus(selectedReg) === STATUS_YUDISIUM.PENDAFTARAN_DITERIMA}
+            onDataChanged={() => fetchAll(selectedPeriodId)}
+            isReadOnly={VERIFIED_YUDISIUM_STATUSES.includes(getStatus(selectedReg))}
           />
         )}
       </AnimatePresence>
-    </div>
+    </>
   );
 };
 

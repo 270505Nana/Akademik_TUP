@@ -10,7 +10,6 @@
   --border-color: #E2E8F0;
   --text-main: #0F172A;
   --text-light: #64748B;
-  --sidebar-width: 260px;
 }
 
 body, html {
@@ -106,6 +105,16 @@ body, html {
 
 .aps-btn-add:hover {
   background-color: var(--secondary-red);
+}
+
+/* Header & judul memakai layout bersama (adminPageLayout.css).
+   Isi halaman tetap diperkecil 0.8 seperti sebelumnya. */
+.aps-zoom-content {
+  zoom: 0.8;
+}
+
+@media (max-width: 991.98px) {
+  .aps-zoom-content { zoom: 1; }
 }
 
 /* Dashboard Grid & Summary Cards */

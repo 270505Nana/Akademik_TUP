@@ -5,7 +5,6 @@ import {
   Eye,
   ChevronLeft,
   ChevronRight,
-  Menu,
   ChevronDown,
   Check,
   ArrowUp,
@@ -14,7 +13,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
-import SidebarAdmin    from '../../components/sidebar/SidebarAdmin';
+import AdminPageLayout from '../../components/admin/layout/AdminPageLayout';
 import CustomAlert     from '../../components/common/CustomAlert';
 import VerifikasiModal from '../../components/admin/permohonanSK/VerifikasiModal';
 import FormulirSKModal from '../../components/admin/permohonanSK/FormulirSKModal';
@@ -71,7 +70,6 @@ const PAGE_SIZE = 100;
 const PermohonanSK = () => {
   const { user, logout } = useAuth();
 
-  const [sidebarOpen,        setSidebarOpen]        = useState(false);
   const [search,             setSearch]             = useState('');
   const [searchDebounced,    setSearchDebounced]    = useState('');
   const [filterProdi,        setFilterProdi]        = useState('');
@@ -337,26 +335,15 @@ const PermohonanSK = () => {
   };
 
   return (
-    <div className="sk-page-root">
-      <SidebarAdmin isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+    <>
+      <AdminPageLayout title="Layanan SK TA" width="full">
+            <div>
+              <h2 className="apl-title">Permohonan SK TA</h2>
+              <p className="apl-subtitle">Verifikasi permohonan SK Tugas Akhir mahasiswa dan kelola penerbitan SK-nya.</p>
+            </div>
 
-      <div className="sk-main-content">
-        <div className="mobile-menu-bar">
-          <button type="button" onClick={() => setSidebarOpen(true)} className="mobile-menu-btn">
-            <Menu size={20} />
-          </button>
-          <span className="mobile-menu-title">SIMTA</span>
-        </div>
-
-        <div className="page-wrapper">
-          <div className="top-bar-red">
-            <h1>Layanan SK TA</h1>
-          </div>
-
-          <div className="content-container">
-            <h2 className="page-title">Permohonan SK TA</h2>
-
-            <section className="card-main">
+            <section className="apl-card" style={{ overflow: 'visible' }}>
+              <div className="sk-card-zoom">
               <div className="card-body sk-card-body-filter">
                 <div className="sk-filter-bar">
                   <div className="sk-search-wrap">
@@ -599,10 +586,9 @@ const PermohonanSK = () => {
                   </div>
                 </div>
               )}
+              </div>
             </section>
-          </div>
-        </div>
-      </div>
+      </AdminPageLayout>
 
       <AnimatePresence>
         {selectedVerifikasi && (
@@ -648,7 +634,7 @@ const PermohonanSK = () => {
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </>
   );
 };
 

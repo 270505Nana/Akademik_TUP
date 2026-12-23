@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-  Search, ChevronLeft, ChevronRight, Menu,
+  Search, ChevronLeft, ChevronRight,
   Users, Settings2, X, AlertTriangle,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 import api, { getAllDosen, getResearchGroups, getStudyPrograms, createResearchGroup, updateResearchGroup, deleteResearchGroup } from '../../service/api';
-import SidebarAdmin from '../../components/sidebar/SidebarAdmin';
+import AdminPageLayout from '../../components/admin/layout/AdminPageLayout';
 import CustomAlert from '../../components/common/CustomAlert';
 import KelolaKKModal from '../../components/common/KelolaKKModal';
 import '../../style/css/admin/keloladatadosen.css';
@@ -230,8 +230,6 @@ const EditDosenModal = ({ dosen, researchGroups, studyPrograms, dosenList, onClo
 };
 
 const KelolaDataDosen = () => {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-
   const [dosenList, setDosenList] = useState([]);
   const [researchGroups, setResearchGroups] = useState([]);
   const [studyPrograms, setStudyPrograms] = useState([]);
@@ -401,31 +399,23 @@ const KelolaDataDosen = () => {
   };
 
   return (
-    <div className="dd-root">
-      <SidebarAdmin isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-
-      <div className="dd-main">
-        <div className="dd-mobile-bar">
-          <button className="dd-mobile-btn" onClick={() => setSidebarOpen(true)}><Menu size={20} /></button>
-          <span className="dd-mobile-title">SIMTA</span>
-        </div>
-
-        <div className="dd-page-wrapper">
-          <div className="dd-topbar"><h1>Manajemen Data Dosen</h1></div>
-
-          <div className="dd-content">
-            <div className="dd-page-title-row">
-              <h2 className="dd-page-title">Daftar Dosen</h2>
+    <>
+      <AdminPageLayout title="Manajemen Data Dosen" width="wide">
+            <div className="apl-header-row">
+              <div>
+                <h2 className="apl-title">Daftar Dosen</h2>
+                <p className="apl-subtitle">Kelola data dosen beserta program studi, jabatan, dan kelompok keahliannya.</p>
+              </div>
               <button className="dd-btn-kelola-kk" onClick={() => setShowKelolaKK(true)}>
-                <Settings2 size={15} />
+                <Settings2 size={13} />
                 Kelola Kelompok Keahlian
               </button>
             </div>
 
-            <section className="dd-card">
+            <section className="apl-card">
               <div className="dd-filter-bar">
                 <div className="dd-search-wrap">
-                  <Search size={15} className="dd-search-icon" />
+                  <Search size={14} className="dd-search-icon" />
                   <input
                     type="text"
                     className="dd-search-input"
@@ -443,7 +433,7 @@ const KelolaDataDosen = () => {
               <div className="dd-table-divider" />
 
               <div className="dd-table-wrap">
-                <table className="dd-table">
+                <table className="dd-table apl-table apl-table--compact">
                   <thead>
                     <tr>
                       <th className="dd-th-no">NO</th>
@@ -521,9 +511,7 @@ const KelolaDataDosen = () => {
                 </div>
               )}
             </section>
-          </div>
-        </div>
-      </div>
+      </AdminPageLayout>
 
       <AnimatePresence>
         {alert.show && (
@@ -564,7 +552,7 @@ const KelolaDataDosen = () => {
           />
         )}
       </AnimatePresence>
-    </div>
+    </>
   );
 };
 

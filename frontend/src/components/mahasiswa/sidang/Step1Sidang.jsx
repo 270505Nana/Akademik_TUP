@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Check,
-  ChevronDown,
   GraduationCap,
   Info,
   Mail,
@@ -17,6 +16,9 @@ import {
 } from "lucide-react";
 import { useSidangContext } from "../../../context/SidangFormContext";
 import CustomAlert from "../../common/CustomAlert";
+import { cekKelompokCapstone } from "../../../service/api";
+import { DropdownChevron, NativeSelectField } from "../../common/DropdownField";
+import { getDropdownTriggerStyle } from "../../../utils/dropdownStyle";
 
 const TAK_MINIMUM = {
   Reguler: 60,
@@ -125,6 +127,7 @@ const InfoCard = ({ label, value, icon: Icon }) => (
 
 const LecturerDropdown = ({ lecturers = [], value, onChange, placeholder, excludeId, loading = false }) => {
   const [open, setOpen] = useState(false);
+  const [hovered, setHovered] = useState(false);
   const [query, setQuery] = useState("");
   const wrapRef = useRef(null);
 
@@ -156,21 +159,16 @@ const LecturerDropdown = ({ lecturers = [], value, onChange, placeholder, exclud
 
   return (
     <div ref={wrapRef} style={{ position: "relative" }}>
+      {/* Tanpa class sidang-input-field agar hover tidak terblokir aturan :read-only */}
       <button
         type="button"
         disabled={loading}
         onClick={() => !loading && setOpen((o) => !o)}
-        className="sidang-input-field"
-        style={{
-          width: "100%",
-          textAlign: "left",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 8,
-          cursor: loading ? "not-allowed" : "pointer",
-          opacity: loading ? 0.75 : 1,
-        }}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        style={getDropdownTriggerStyle({ hovered, open, disabled: loading })}
       >
         <span
           style={{
@@ -187,15 +185,7 @@ const LecturerDropdown = ({ lecturers = [], value, onChange, placeholder, exclud
           {loading && <Loader size={14} style={{ animation: "spin 1s linear infinite", flexShrink: 0 }} />}
           {displayText}
         </span>
-        <ChevronDown
-          size={16}
-          style={{
-            flexShrink: 0,
-            color: "#94A3B8",
-            transform: open ? "rotate(180deg)" : "none",
-            transition: "0.2s",
-          }}
-        />
+        <DropdownChevron open={open} />
       </button>
 
       {open && !loading && (
@@ -291,6 +281,66 @@ export default function Step1({
   const { state, dispatch } = useSidangContext();
   const { data } = state;
   const [takAlert, setTakAlert] = useState(null);
+
+  // Cek anggota kelompok Capstone
+  const isCapstone = String(data.sidangScheme || "").trim().toLowerCase() === "capstone";
+  // BE mencocokkan judul Indonesia, lalu judul Inggris
+  const capstoneJudul = String(data.thesisTitleId || "").trim() || String(data.thesisTitleEn || "").trim();
+  const [capstoneCheck, setCapstoneCheck] = useState({ judul: "", loading: false, members: [], error: "" });
+
+  useEffect(() => {
+    if (!isCapstone || !capstoneJudul) return undefined;
+    let active = true;
+    const timer = setTimeout(() => {
+      setCapstoneCheck({ judul: capstoneJudul, loading: true, members: [], error: "" });
+      cekKelompokCapstone(capstoneJudul)
+        .then((members) => {
+          if (active) setCapstoneCheck({ judul: capstoneJudul, loading: false, members, error: "" });
+        })
+        .catch((err) => {
+          if (active) {
+            setCapstoneCheck({
+              judul: capstoneJudul,
+              loading: false,
+              members: [],
+              error: err.response?.data?.message || "Gagal mengecek anggota kelompok.",
+            });
+          }
+        });
+    }, 300);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [isCapstone, capstoneJudul]);
+
+  // Tanda "(Anda)": sensor NIM/nama sendiri seperti BE, lalu cocokkan ke daftar anggota
+  const maskNim = (nim) => {
+    const t = String(nim || "").trim();
+    if (!t) return "";
+    return t.length <= 3 ? "*".repeat(t.length) : "*".repeat(t.length - 3) + t.slice(-3);
+  };
+  const maskName = (name) =>
+    String(name || "")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((w) => (w.length <= 1 ? w : w[0] + "*".repeat(w.length - 1)))
+      .join(" ");
+  const myMaskedNim = maskNim(studentInfo.nim);
+  const myMaskedName = maskName(studentInfo.nama);
+  const getMyMemberIndex = (members = []) => {
+    if (!myMaskedNim) return -1;
+    const byNim = members
+      .map((m, idx) => ({ m, idx }))
+      .filter(({ m }) => m.nim === myMaskedNim);
+    if (byNim.length === 1) return byNim[0].idx;
+    if (byNim.length > 1 && myMaskedName) {
+      const byName = byNim.find(({ m }) => m.name === myMaskedName);
+      return byName ? byName.idx : -1;
+    }
+    return -1;
+  };
 
   const updateField = (field, value) => {
     if (readOnly) return;
@@ -829,9 +879,8 @@ export default function Step1({
           {readOnly ? (
             <StaticValue>{data.sidangScheme || "-"}</StaticValue>
           ) : (
-            <select
-              className="sidang-input-field"
-              style={!data.sidangScheme ? { color: "#71717A" } : undefined}
+            <NativeSelectField
+              isPlaceholder={!data.sidangScheme}
               value={data.sidangScheme}
               onChange={(e) => {
                 const val = e.target.value;
@@ -847,7 +896,7 @@ export default function Step1({
                   {s}
                 </option>
               ))}
-            </select>
+            </NativeSelectField>
           )}
         </div>
 
@@ -997,6 +1046,69 @@ export default function Step1({
             />
           )}
         </div>
+
+        {/* Cek Anggota Kelompok Capstone */}
+        {isCapstone && (
+          <div
+            style={{
+              marginTop: "1.25rem",
+              padding: "1rem 1.25rem",
+              background: "#F8FAFC",
+              borderRadius: "10px",
+              border: "1px solid #E2E8F0",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+              <User size={15} color="#C0182A" />
+              <span style={{ fontSize: "13px", fontWeight: 700, color: "#1E293B" }}>
+                Anggota Kelompok Capstone
+              </span>
+            </div>
+            <p style={{ fontSize: "12px", color: "#64748B", margin: "0 0 10px", lineHeight: 1.5 }}>
+              Judul harus sama persis dengan anggota kelompok lain agar terdeteksi satu kelompok.
+            </p>
+
+            {!capstoneJudul ? (
+              <span style={{ fontSize: "12px", color: "#94A3B8", fontStyle: "italic" }}>
+                Isi judul tugas akhir untuk mengecek anggota kelompok.
+              </span>
+            ) : capstoneCheck.loading || capstoneCheck.judul !== capstoneJudul ? (
+              <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "12px", color: "#64748B" }}>
+                <Loader size={13} /> Mengecek anggota kelompok...
+              </span>
+            ) : capstoneCheck.error ? (
+              <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "12px", color: "#B91C1C" }}>
+                <AlertCircle size={13} /> {capstoneCheck.error}
+              </span>
+            ) : capstoneCheck.members.length > 0 ? (
+              <div>
+                <span style={{ fontSize: "12px", fontWeight: 600, color: "#166534" }}>
+                  Anggota kelompok terdeteksi ({capstoneCheck.members.length}):
+                </span>
+                <ul style={{ margin: "6px 0 0", paddingLeft: "1.1rem", fontSize: "12.5px", color: "#1E293B" }}>
+                  {(() => {
+                    const myIdx = getMyMemberIndex(capstoneCheck.members);
+                    return capstoneCheck.members.map((m, idx) => (
+                      <li key={`${m.nim}-${idx}`}>
+                        {m.name || "-"} ({m.nim || "-"})
+                        {idx === myIdx && (
+                          <span style={{ marginLeft: 6, fontWeight: 700, color: "#C0182A" }}>(Anda)</span>
+                        )}
+                      </li>
+                    ));
+                  })()}
+                </ul>
+                <span style={{ display: "block", marginTop: 6, fontSize: "11px", color: "#94A3B8", fontStyle: "italic" }}>
+                  Termasuk pendaftaran yang belum disubmit.
+                </span>
+              </div>
+            ) : (
+              <span style={{ fontSize: "12px", color: "#92400E" }}>
+                Belum ada anggota lain dengan judul ini. Pastikan judul sama persis dengan teman sekelompok.
+              </span>
+            )}
+          </div>
+        )}
       </section>
     </div>
   );

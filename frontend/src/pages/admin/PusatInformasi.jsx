@@ -4,7 +4,6 @@ import {
   Edit,
   Trash2,
   X,
-  Menu,
   ChevronDown,
   ChevronUp,
   ExternalLink,
@@ -24,7 +23,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import SidebarAdmin from '../../components/sidebar/SidebarAdmin';
+import AdminPageLayout from '../../components/admin/layout/AdminPageLayout';
 import CustomAlert from '../../components/common/CustomAlert';
 import {
   getAllPusatInformasi,
@@ -64,7 +63,6 @@ const renderIconComponent = (iconName, size = 16, color = "#64748B") => {
 };
 
 const PusatInformasi = () => {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [informasiList, setInformasiList] = useState([]);
   const [loadingTable, setLoadingTable] = useState(false);
   const [allCategoriesRaw, setAllCategoriesRaw] = useState([]);
@@ -378,13 +376,13 @@ const PusatInformasi = () => {
     const isOpen = openSections[category] ?? true;
 
     return (
-      <div key={category} className="pi-table-card">
+      <div key={category} className="pi-table-card apl-card">
         <div
           onClick={() => toggleSection(category)}
           className={`pi-table-header-btn ${!isOpen ? 'closed' : ''}`}
         >
           <div className="pi-table-header-title-wrapper">
-            <Layers size={18} color="#C0182A" />
+            <Layers size={14} color="#C0182A" />
             <h3 className="pi-table-header-title">
               {category}{' '}
               <span className="pi-table-header-count">
@@ -392,7 +390,7 @@ const PusatInformasi = () => {
               </span>
             </h3>
           </div>
-          {isOpen ? <ChevronUp size={20} color="#64748B" /> : <ChevronDown size={20} color="#64748B" />}
+          {isOpen ? <ChevronUp size={15} color="#64748B" /> : <ChevronDown size={15} color="#64748B" />}
         </div>
 
         <AnimatePresence>
@@ -404,10 +402,10 @@ const PusatInformasi = () => {
               style={{ overflow: 'hidden' }}
             >
               <div className="pi-table-scroll-wrapper">
-                <table className="pi-table">
+                <table className="pi-table apl-table">
                   <thead>
                     <tr className="pi-thead-row">
-                      <th className="pi-th" style={{ width: '5%' }}>No / Urut</th>
+                      <th className="pi-th" style={{ width: '5%' }}>No </th>
                       <th className="pi-th" style={{ width: '28%' }}>Nama / Judul Informasi</th>
                       <th className="pi-th" style={{ width: '22%' }}>Deskripsi</th>
                       <th className="pi-th" style={{ width: '10%' }}>Icon</th>
@@ -421,7 +419,7 @@ const PusatInformasi = () => {
                       <tr>
                         <td colSpan={7} className="pi-table-loading">
                           <div className="pi-table-loading-inner">
-                            <RefreshCw size={16} className="pi-spin" />
+                            <RefreshCw size={13} className="pi-spin" />
                             <span>Memuat data informasi dari server...</span>
                           </div>
                         </td>
@@ -452,7 +450,7 @@ const PusatInformasi = () => {
                                 {item.name}
                               </div>
                               <div className="pi-item-date">
-                                Diperbarui: {item.updatedAt || item.createdAt ? new Date(item.updatedAt || item.createdAt).toLocaleDateString('id-ID', {
+                                Terakhir diubah: {item.updatedAt || item.createdAt ? new Date(item.updatedAt || item.createdAt).toLocaleDateString('id-ID', {
                                   day: 'numeric',
                                   month: 'short',
                                   year: 'numeric'
@@ -470,7 +468,7 @@ const PusatInformasi = () => {
                             {/* Icon Visual */}
                             <td className="pi-td">
                               <div className="pi-item-icon-tag">
-                                {renderIconComponent(item.icon, 16, '#C0182A')}
+                                {renderIconComponent(item.icon, 11, '#C0182A')}
                                 <span>
                                   {item.icon || 'FileText'}
                                 </span>
@@ -487,7 +485,7 @@ const PusatInformasi = () => {
                                   className="pi-item-link-btn"
                                   title={item.url}
                                 >
-                                  <ExternalLink size={14} /> Buka Link
+                                  <ExternalLink size={10} /> Buka Link
                                 </a>
                               ) : (
                                 <span style={{ color: '#94A3B8', fontSize: '13px' }}>-</span>
@@ -539,14 +537,14 @@ const PusatInformasi = () => {
                                   className="pi-btn-edit"
                                   title="Edit Informasi"
                                 >
-                                  <Edit size={16} />
+                                  <Edit size={12} />
                                 </button>
                                 <button
                                   onClick={() => handleOpenDeleteConfirm(item)}
                                   className="pi-btn-delete"
                                   title="Hapus Informasi"
                                 >
-                                  <Trash2 size={16} />
+                                  <Trash2 size={12} />
                                 </button>
                               </div>
                             </td>
@@ -565,35 +563,21 @@ const PusatInformasi = () => {
   };
 
   return (
-    <div className="pi-page-root">      {/* Sidebar Admin Component */}
-      <SidebarAdmin isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-
-      <div className="pi-main-content">       
-        <div className="pi-mobile-menu-bar">          <button onClick={() => setSidebarOpen(true)} className="mobile-menu-btn">
-          <Menu size={20} />
-        </button>
-          <span className="mobile-menu-title">SIMTA</span>
-        </div>
-
-        <div className="pi-page-wrapper">          
-          <div className="pi-top-bar-red">
-            <h1 className="pi-top-bar-title">Pusat Informasi & Dokumen Panduan</h1>
-          </div>
-
-          <div className="pi-content-container">            
-            <div className="pi-header-row">
+    <>
+      <AdminPageLayout title="Pusat Informasi & Dokumen Panduan">
+            <div className="apl-header-row">
               <div>
-                <p className="pi-breadcrumb">
+                <p className="apl-breadcrumb">
                   Beranda / Manajemen Data / Pusat Informasi
                 </p>
-                <h2 className="pi-page-heading">
+                <h2 className="apl-title">
                   Kelola Konten & Dokumen Pusat Informasi
                 </h2>
               </div>
               <div className="pi-action-buttons">
                 <button
                   onClick={handleOpenAddModal}
-                  className="pi-btn-add"
+                  className="apl-btn-primary"
                 >
                   + Tambah Informasi Baru
                 </button>
@@ -603,7 +587,7 @@ const PusatInformasi = () => {
             {/* Filter & Search Bar */}
             <div className="pi-filter-bar">
               <div className="pi-search-box">
-                <Search size={18} color="#94A3B8" className="pi-search-icon" />
+                <Search size={14} color="#94A3B8" className="pi-search-icon" />
                 <input
                   type="text"
                   placeholder="Cari berdasarkan nama atau deskripsi informasi..."
@@ -614,7 +598,7 @@ const PusatInformasi = () => {
               </div>
 
               <div className="pi-category-filter">
-                <Filter size={16} color="#64748B" />
+                <Filter size={13} color="#64748B" />
                 <span className="pi-category-filter-label">Kategori:</span>
                 <select
                   value={selectedCategoryFilter}
@@ -648,9 +632,7 @@ const PusatInformasi = () => {
             {categoriesToRender.map(({ category, items }) =>
               renderTableSection(category, items)
             )}
-          </div>
-        </div>
-      </div>
+      </AdminPageLayout>
 
       <AnimatePresence>
         {isModalOpen && (
@@ -867,7 +849,7 @@ const PusatInformasi = () => {
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </>
   );
 };
 

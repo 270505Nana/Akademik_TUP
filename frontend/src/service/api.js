@@ -56,9 +56,20 @@ export const loginUser = async ({ email, password }) => {
 };
 
 // ------------------------------------------- MAHASISWA SIDE-------------------------------------------
+// Gabungkan request yang sedang berjalan untuk userId sama (tanpa cache)
+const studentDataInFlight = new Map();
+
 export const getStudentData = async (userId) => {
-  const response = await api.get(`/api/mahasiswa/${userId}`);
-  return response.data;
+  const key = String(userId);
+  if (studentDataInFlight.has(key)) return studentDataInFlight.get(key);
+
+  const request = api
+    .get(`/api/mahasiswa/${userId}`)
+    .then((response) => response.data)
+    .finally(() => studentDataInFlight.delete(key));
+
+  studentDataInFlight.set(key, request);
+  return request;
 };
 
 export const saveStudentData = async (userId, payload) => {
@@ -133,7 +144,7 @@ export const submitFinalSKTARequest = async (payload) => {
 export const resubmitSKTARequest = async ({ sktaRequestId, studentId, mahasiswaId, proposalTitleId, proposalTitleEn, dosenPembimbing1Id, dosenPembimbing2Id, researchGroupId, evidence }) => {
   const formData = new FormData();
   const activeStudentId = mahasiswaId || studentId;
-  
+
   if (activeStudentId) formData.append("mahasiswaId", String(activeStudentId));
   if (proposalTitleId) formData.append("judulProposalIndonesia", proposalTitleId);
   if (proposalTitleEn) formData.append("judulProposalInggris", proposalTitleEn);
@@ -171,7 +182,7 @@ export const getAllDosen = async (params = {}) => {
 
 export const getPenjadwalanSidang = async (params = {}) => {
   try {
-    const response = await api.get('/api/penjadwalan-sidang', { params });  
+    const response = await api.get('/api/penjadwalan-sidang', { params });
     return response.data;
   } catch (err) {
     console.error('Error fetching penjadwalan sidang:', err);
@@ -241,8 +252,8 @@ export const getAcademicStaffData = async (userId) => {
 
 export const getAllSktaRequests = async (params = {}) => {
   try {
-    const response = await api.get("/api/permohonan-skta", { params }); 
-    return response.data?.data ?? response.data;            
+    const response = await api.get("/api/permohonan-skta", { params });
+    return response.data?.data ?? response.data;
   } catch (err) {
     console.error("Error fetching all SKTA requests:", err);
     throw err;
@@ -250,7 +261,7 @@ export const getAllSktaRequests = async (params = {}) => {
 };
 
 export const getSktaRequestById = async (id) => {
-  const response = await api.get(`/api/permohonan-skta/${id}`); 
+  const response = await api.get(`/api/permohonan-skta/${id}`);
   return response.data;
 };
 
@@ -278,7 +289,7 @@ export const createOrUpdateSktaResponse = async (payload) => {
   if (payload instanceof FormData) {
     const existingId = payload.get('id');
     if (existingId) {
-      payload.delete('id'); 
+      payload.delete('id');
       return api.put(`/api/permohonan-skta/${existingId}`, payload, {
         headers: { "Content-Type": "multipart/form-data" },
       });
@@ -317,7 +328,7 @@ export const downloadEvidence = async (id) => {
 
 export const getEvidenceUploadsByStudentId = async (studentId) => {
   try {
-    const response = await api.get(`/api/permohonan-skta/${studentId}`); 
+    const response = await api.get(`/api/permohonan-skta/${studentId}`);
     const requestData = response.data?.data ?? response.data;
     return requestData?.evidenceUploadPath ? [requestData] : [];
   } catch (err) {
@@ -372,7 +383,7 @@ export const rejectPermohonanSK = async (permohonanId, payload) => {
   const response = await api.put(`/api/permohonan-skta/${permohonanId}/reject`, {
     message: payload.message,
     adminId: payload.adminId,
-    isEdit: payload.isEdit, 
+    isEdit: payload.isEdit,
   });
   return response.data?.data ?? response.data;
 };
@@ -386,6 +397,12 @@ export const getSidangRegistrationByStudentId = async (studentId) => {
     if (err.response?.status === 404) return null;
     throw err;
   }
+};
+
+// Mahasiswa menandai info jadwal sidang sudah dibaca
+export const markInfoPenjadwalanRead = async (sidangRegistrationId) => {
+  const response = await api.patch(`/api/penjadwalan-sidang/${sidangRegistrationId}/toggle-read-info-penjadwalan`);
+  return response.data?.data ?? response.data;
 };
 
 export const saveSidangRegistration = async (payload) => {
@@ -408,6 +425,15 @@ export const uploadSidangRegistrationFile = async (registrationId, payload) => {
 export const submitSidangRegistration = async (payload) => {
   const response = await api.post("/api/sidang-registrations/submit", payload);
   return response.data?.data ?? response.data;
+};
+
+// Cek anggota kelompok Capstone berdasarkan judul (nama & NIM disensor BE)
+export const cekKelompokCapstone = async (judul) => {
+  const response = await api.get("/api/sidang-registrations/cek-kelompok-capstone", {
+    params: { judul },
+  });
+  const data = response.data?.data ?? response.data;
+  return Array.isArray(data) ? data : [];
 };
 
 // ------------------------------------------- YUDISIUM STUDENT -------------------------------------------
@@ -471,8 +497,20 @@ export const getYudisiumRegistrationById = async (id) => {
   return response.data?.data ?? response.data;
 };
 
+// Admin edit data yudisium tanpa mengubah status (schema strict)
+export const adminEditYudisiumRegistration = async (registrationId, payload) => {
+  const response = await api.put(`/api/yudisium-registrations/${registrationId}/admin-edit`, payload);
+  return response.data?.data ?? response.data;
+};
+
 export const approveYudisiumRegistration = async (registrationId, payload) => {
   const response = await api.put(`/api/yudisium-registrations/${registrationId}/approve`, payload);
+  return response.data?.data ?? response.data;
+};
+
+// Finalisasi yudisium (predikat dihitung BE)
+export const finalizeYudisiumRegistration = async (registrationId, payload) => {
+  const response = await api.put(`/api/yudisium-registrations/${registrationId}/finalize`, payload);
   return response.data?.data ?? response.data;
 };
 
@@ -539,7 +577,7 @@ export const getSidangRegistrationResponseById = async (id) => {
 
 export const createSidangRegistrationResponse = async (sidangRegistrationId, payload) => {
   const response = await api.post('/api/sidang-registration-responses', {
-    sidangRegistrationId, 
+    sidangRegistrationId,
     ...payload
   });
   return response.data?.data ?? response.data;
@@ -583,10 +621,56 @@ export const setJadwalSidangBatchAdmin = async (payload) => {
   return response.data;
 };
 
+// Admin mengatur penguji sekaligus tanggal & ruangan
+export const setPengujiJadwalSidangAdmin = async (id, payload) => {
+  const response = await api.put(`/api/penjadwalan-sidang/${id}/set-penguji-jadwal`, payload);
+  return response.data;
+};
+
 export const toggleLockJadwalAdmin = async (id) => {
   const response = await api.patch(`/api/penjadwalan-sidang/${id}/toggle-lock`);
   return response.data;
 };
+
+// Publish / batal publish jadwal satu periode pelaksanaan (admin)
+export const togglePublishJadwalPeriode = async (sidangPeriodId) => {
+  const response = await api.patch(`/api/penjadwalan-sidang/period/${sidangPeriodId}/toggle-publish`);
+  return response.data;
+};
+
+export const uploadNotaDinas = async (id, file) => {
+  const formData = new FormData();
+  formData.append('notaDinasFile', file);
+  const response = await api.post(`/api/penjadwalan-sidang/${id}/nota-dinas`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return response.data;
+};
+export const downloadNotaDinas = async (id) => {
+  const response = await api.get(`/api/penjadwalan-sidang/${id}/nota-dinas`);
+  return response;
+};
+
+// Export penjadwalan (admin) -> zip jadwal + data user; tanpa sidangPeriodId pakai periode aktif/mendatang
+export const exportJadwalSidangAdmin = async (params = {}) => {
+  try {
+    const response = await api.get('/api/penjadwalan-sidang/export', { params, responseType: 'blob' });
+    let filename = 'Export_Sidang.zip';
+    const disposition = response.headers?.['content-disposition'];
+    if (disposition && disposition.includes('filename=')) {
+      const match = disposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+      if (match && match[1]) filename = match[1].replace(/['"]/g, '').trim();
+    }
+    return { blob: response.data, filename };
+  } catch (err) {
+    const data = err.response?.data;
+    if (data instanceof Blob) {
+      try { err.response.data = JSON.parse(await data.text()); } catch { /* bukan JSON */ }
+    }
+    throw err;
+  }
+};
+
 
 // ------------------------------------------- ETC-------------------------------------------
 export const getLecturers = async (params = { limit: 100, sortBy: "name" }) => {
@@ -595,6 +679,9 @@ export const getLecturers = async (params = { limit: 100, sortBy: "name" }) => {
   if (safeParams.sortBy === "a-z") safeParams.sortBy = "name";
   return api.get("/api/dosen", { params: safeParams }).then((r) => r.data?.data ?? r.data);
 };
+
+export const getLecturerById = async (id) =>
+  api.get(`/api/dosen/${id}`).then((r) => r.data?.data ?? r.data);
 
 export const getAllLecturers = async (params = { sortBy: "name" }) => {
   const firstRes = await api.get("/api/dosen", { params: { ...params, limit: 100, page: 1 } });
@@ -622,7 +709,7 @@ export const getFaculties = async () =>
 export const getStudyPrograms = async (params = {}) => {
   const safeParams = { ...params };
   if (safeParams.limit === 'all' || safeParams.limit > 100) safeParams.limit = 100;
-  
+
   const response = await api.get("/api/study-programs", { params: safeParams });
   return response.data?.data ?? response.data;
 };
@@ -852,7 +939,7 @@ export const createTemplate = async (payload) => {
   formData.append("category", payload.category);
   formData.append("isPublish", payload.isPublish);
   formData.append("isRequired", payload.isRequired);
-  
+
   if (payload.templateFile) {
     formData.append("templateFile", payload.templateFile);
   }
@@ -865,12 +952,12 @@ export const createTemplate = async (payload) => {
 
 export const updateTemplate = async (id, payload) => {
   const formData = new FormData();
-  
+
   if (payload.name) formData.append("name", payload.name);
   if (payload.category) formData.append("category", payload.category);
   if (payload.isPublish !== undefined) formData.append("isPublish", payload.isPublish);
   if (payload.isRequired !== undefined) formData.append("isRequired", payload.isRequired);
-  
+
   if (payload.templateFile instanceof File) {
     formData.append("templateFile", payload.templateFile);
   }
@@ -888,7 +975,7 @@ export const deleteTemplate = async (id) => {
 
 export const toggleTemplatePublish = async (id) => {
   const response = await api.patch(`/api/templates/${id}/toggle-publish`);
-  return response.data?.data ?? response.data; 
+  return response.data?.data ?? response.data;
 };
 
 export const toggleTemplateRequired = async (id) => {
@@ -967,7 +1054,7 @@ export const deleteRuangan = async (id) => {
 export const getCLOs = async (params = {}) => {
   const safeParams = { ...params };
   if (safeParams.limit === 'all' || safeParams.limit > 100) safeParams.limit = 100;
-  
+
   const response = await api.get('/api/clo', { params: safeParams });
   return response.data?.data ?? response.data;
 };
