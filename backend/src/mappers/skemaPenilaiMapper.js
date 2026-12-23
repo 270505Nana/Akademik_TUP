@@ -8,24 +8,37 @@ export const mapSkemaPenilai = (item) => {
     id: item.id,
     peran: item.peran,
     bobot: item.bobot,
-    studyProgramId: item.studyProgramId,
+    skemaPenilaianProdiId: item.skemaPenilaianProdiId,
+    studyProgramId: item.skemaPenilaianProdi?.studyProgramId ?? null,
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
     deletedAt: item.deletedAt ?? null,
   };
 
-  if (item.studyProgram !== undefined) {
-    result.studyProgram = item.studyProgram
+  if (item.skemaPenilaianProdi !== undefined) {
+    result.skemaPenilaianProdi = item.skemaPenilaianProdi
       ? {
-          id: item.studyProgram.id,
-          name: item.studyProgram.name,
-          facultyId: item.studyProgram.facultyId,
-          isActive: item.studyProgram.isActive,
-          createdAt: item.studyProgram.createdAt,
-          updatedAt: item.studyProgram.updatedAt,
-          deletedAt: item.studyProgram.deletedAt ?? null,
+          id: item.skemaPenilaianProdi.id,
+          skemaSidang: item.skemaPenilaianProdi.skemaSidang,
+          isActive: item.skemaPenilaianProdi.isActive,
+          studyProgramId: item.skemaPenilaianProdi.studyProgramId,
         }
       : null;
+
+    if (item.skemaPenilaianProdi?.studyProgram !== undefined) {
+      const sp = item.skemaPenilaianProdi.studyProgram;
+      result.studyProgram = sp
+        ? {
+            id: sp.id,
+            name: sp.name,
+            facultyId: sp.facultyId,
+            isActive: sp.isActive,
+            createdAt: sp.createdAt,
+            updatedAt: sp.updatedAt,
+            deletedAt: sp.deletedAt ?? null,
+          }
+        : null;
+    }
   }
 
   return result;

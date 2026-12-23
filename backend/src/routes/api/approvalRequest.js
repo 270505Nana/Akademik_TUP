@@ -47,7 +47,7 @@ const router = express.Router();
  *         name: entityType
  *         schema:
  *           type: string
- *           enum: [CLO, SUB_CLO, JENIS_ASESMEN]
+ *           enum: [CLO, SUB_CLO, JENIS_ASESMEN, SKEMA_PERHITUNGAN]
  *         description: Filter by target entity type
  *       - in: query
  *         name: studyProgramId

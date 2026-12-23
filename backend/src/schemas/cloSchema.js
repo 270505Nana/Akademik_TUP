@@ -12,6 +12,10 @@ export const listCloQuerySchema = z.object({
     (val) => (val === "" || val === null || val === undefined ? undefined : typeof val === "string" ? val.trim() : val),
     z.string().optional()
   ),
+  skemaPenilaianProdiId: z.preprocess(
+    (val) => (val === "" || val === null || val === undefined ? undefined : typeof val === "string" ? val.trim() : val),
+    z.string().optional()
+  ),
   sortBy: z
     .enum(["name", "createdAt"], {
       error: "sortBy harus salah satu dari: name, createdAt",
@@ -47,10 +51,10 @@ export const createCloSchema = z.object({
     .string({ required_error: "Deskripsi CLO wajib diisi" })
     .trim()
     .min(1, "Deskripsi CLO wajib diisi"),
-  studyProgramId: z
-    .string({ required_error: "ID Program Studi wajib diisi" })
+  skemaPenilaianProdiId: z
+    .string({ required_error: "ID Skema Penilaian Prodi wajib diisi" })
     .trim()
-    .min(1, "ID Program Studi wajib diisi"),
+    .min(1, "ID Skema Penilaian Prodi wajib diisi"),
 });
 
 /**

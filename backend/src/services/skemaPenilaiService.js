@@ -6,6 +6,7 @@ import prisma from "../config/prisma.js";
 export const getSkemaPenilais = async ({
   search,
   studyProgramId,
+  skemaPenilaianProdiId,
   sortBy = "createdAt",
   sortOrder = "asc",
   skip,
@@ -13,8 +14,14 @@ export const getSkemaPenilais = async ({
 }) => {
   const where = { deletedAt: null };
 
+  if (skemaPenilaianProdiId) {
+    where.skemaPenilaianProdiId = skemaPenilaianProdiId;
+  }
   if (studyProgramId) {
-    where.studyProgramId = studyProgramId;
+    where.skemaPenilaianProdi = {
+      deletedAt: null,
+      studyProgramId,
+    };
   }
 
   const searchTerm = (search || "").trim();
@@ -44,7 +51,9 @@ export const getSkemaPenilais = async ({
       skip,
       take,
       include: {
-        studyProgram: true,
+        skemaPenilaianProdi: {
+          include: { studyProgram: true },
+        },
       },
       orderBy,
     }),
@@ -60,7 +69,9 @@ export const getSkemaPenilaiById = async (id) => {
   const skema = await prisma.skemaPenilaiProdi.findUnique({
     where: { id },
     include: {
-      studyProgram: true,
+      skemaPenilaianProdi: {
+        include: { studyProgram: true },
+      },
     },
   });
 
@@ -79,14 +90,14 @@ export const getSkemaPenilaiById = async (id) => {
 export const createSkemaPenilai = async ({
   peran,
   bobot,
-  studyProgramId,
+  skemaPenilaianProdiId,
 }) => {
-  const studyProgram = await prisma.studyProgram.findUnique({
-    where: { id: studyProgramId },
+  const skemaPenilaian = await prisma.skemaPenilaianProdi.findUnique({
+    where: { id: skemaPenilaianProdiId },
   });
 
-  if (!studyProgram || studyProgram.deletedAt) {
-    const error = new Error("Program Studi tidak ditemukan");
+  if (!skemaPenilaian || skemaPenilaian.deletedAt) {
+    const error = new Error("Skema Penilaian Prodi tidak ditemukan");
     error.statusCode = 404;
     throw error;
   }
@@ -95,7 +106,12 @@ export const createSkemaPenilai = async ({
     data: {
       peran,
       bobot: typeof bobot === "number" ? bobot : parseFloat(bobot),
-      studyProgramId,
+      skemaPenilaianProdiId,
+    },
+    include: {
+      skemaPenilaianProdi: {
+        include: { studyProgram: true },
+      },
     },
   });
 

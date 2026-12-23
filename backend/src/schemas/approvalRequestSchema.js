@@ -16,8 +16,8 @@ export const listApprovalRequestQuerySchema = z.object({
   ),
   entityType: z.preprocess(
     (val) => (val === "" || val === null || val === undefined ? undefined : typeof val === "string" ? val.toUpperCase().trim() : val),
-    z.enum(["CLO", "SUB_CLO", "JENIS_ASESMEN"], {
-      error: "entityType harus salah satu dari: CLO, SUB_CLO, JENIS_ASESMEN",
+    z.enum(["CLO", "SUB_CLO", "JENIS_ASESMEN", "SKEMA_PERHITUNGAN"], {
+      error: "entityType harus salah satu dari: CLO, SUB_CLO, JENIS_ASESMEN, SKEMA_PERHITUNGAN",
     }).optional()
   ),
   studyProgramId: z.preprocess(

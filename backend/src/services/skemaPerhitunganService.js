@@ -13,33 +13,49 @@ const throwError = (statusCode, message) => {
 const findActiveOrThrow = async (id) => {
     const skema = await skemaModel.findFirst({
         where: { id, deletedAt: null },
-        include: { studyProgram: true, cloProdi: true },
+        include: {
+            cloProdi: {
+                include: {
+                    skemaPenilaianProdi: {
+                        include: { studyProgram: true },
+                    },
+                },
+            },
+        },
     });
     if (!skema) throwError(404, "Skema Perhitungan Nilai tidak ditemukan");
     return skema;
 };
 
 export const createSkemaPerhitungan = async (data, access) => {
+    const cloProdi = await prisma.cloProdi.findFirst({
+        where: { id: data.cloProdiId, deletedAt: null },
+        include: {
+            skemaPenilaianProdi: {
+                include: { studyProgram: true },
+            },
+        },
+    });
+    if (!cloProdi || !cloProdi.skemaPenilaianProdi || cloProdi.skemaPenilaianProdi.deletedAt) {
+        throwError(404, "CLO tidak ditemukan");
+    }
+
+    const studyProgramId = cloProdi.skemaPenilaianProdi.studyProgramId;
+
     if (access.isRestrictedKaprodi) {
-        if (!access.studyProgramId || data.studyProgramId !== access.studyProgramId) {
+        if (!access.studyProgramId || studyProgramId !== access.studyProgramId) {
             throwError(403, "Access denied. Ketua Prodi hanya dapat membuat data untuk program studinya sendiri.");
         }
     } else if (access.isRestrictedKetuaKK) {
-        if (!access.allowedStudyProgramIds.includes(data.studyProgramId)) {
+        if (!access.allowedStudyProgramIds.includes(studyProgramId)) {
             throwError(403, "Access denied. Ketua KK hanya dapat membuat data untuk program studi yang terhubung dengan kelompok keahliannya.");
         }
     } else if (!access.isFullAccess) {
         throwError(403, "Access denied. Hanya Admin, Ketua KK, atau Ketua Prodi yang dapat mengakses.");
     }
 
-    const cloProdi = await prisma.cloProdi.findFirst({
-        where: { id: data.cloProdiId, studyProgramId: data.studyProgramId, deletedAt: null },
-        include: { studyProgram: true }
-    });
-    if (!cloProdi) throwError(404, "CLO tidak ditemukan pada Program Studi ini");
-
     const existing = await skemaModel.findFirst({
-        where: { studyProgramId: data.studyProgramId, cloProdiId: data.cloProdiId, deletedAt: null },
+        where: { cloProdiId: data.cloProdiId, deletedAt: null },
     });
     if (existing) throwError(409, "Skema perhitungan untuk CLO ini sudah ada");
 
@@ -53,12 +69,11 @@ export const createSkemaPerhitungan = async (data, access) => {
                 payload: {
                     bobotRataRataPembimbing: data.bobotRataRataPembimbing,
                     bobotRataRataPenguji: data.bobotRataRataPenguji,
-                    studyProgramId: data.studyProgramId,
                     cloProdiId: data.cloProdiId
                 },
                 oldData: null,
                 status: "PENDING",
-                studyProgramId: data.studyProgramId,
+                studyProgramId,
                 requestedById: access.dosen.id,
             },
         });
@@ -68,36 +83,51 @@ export const createSkemaPerhitungan = async (data, access) => {
         data: { 
             bobotRataRataPembimbing: data.bobotRataRataPembimbing, 
             bobotRataRataPenguji: data.bobotRataRataPenguji, 
-            studyProgramId: data.studyProgramId,
             cloProdiId: data.cloProdiId
         },
-        include: { studyProgram: true, cloProdi: true },
+        include: {
+            cloProdi: {
+                include: {
+                    skemaPenilaianProdi: {
+                        include: { studyProgram: true },
+                    },
+                },
+            },
+        },
     });
     return { isPending: false, data: result };
 };
 
 export const getSkemaPerhitungans = async (query, access) => {
     const paginationParams = getPaginationParams(query);
-    const { studyProgramId, cloProdiId, sortBy, sortOrder } = query;
+    const { studyProgramId, skemaPenilaianProdiId, cloProdiId, sortBy, sortOrder } = query;
 
     const where = { deletedAt: null };
+    const skemaPenilaianWhere = { deletedAt: null };
+
     if (access.isRestrictedKaprodi) {
         if (!access.studyProgramId) throwError(403, "Access denied. Akun Ketua Prodi belum terasosiasi dengan Program Studi manapun.");
         if (studyProgramId && studyProgramId !== access.studyProgramId) {
             throwError(403, "Access denied. Ketua Prodi hanya dapat mengakses data untuk program studinya sendiri.");
         }
-        where.studyProgramId = access.studyProgramId;
+        skemaPenilaianWhere.studyProgramId = access.studyProgramId;
     } else if (access.isRestrictedKetuaKK) {
         if (access.allowedStudyProgramIds.length === 0) throwError(403, "Access denied. Kelompok Keahlian belum terhubung dengan Program Studi manapun.");
         if (studyProgramId) {
             if (!access.allowedStudyProgramIds.includes(studyProgramId)) throwError(403, "Access denied. Ketua KK tidak dapat mengakses prodi ini.");
-            where.studyProgramId = studyProgramId;
+            skemaPenilaianWhere.studyProgramId = studyProgramId;
         } else {
-            where.studyProgramId = { in: access.allowedStudyProgramIds };
+            skemaPenilaianWhere.studyProgramId = { in: access.allowedStudyProgramIds };
         }
     } else if (studyProgramId) {
-        where.studyProgramId = studyProgramId;
+        skemaPenilaianWhere.studyProgramId = studyProgramId;
     }
+
+    where.cloProdi = {
+        deletedAt: null,
+        skemaPenilaianProdi: skemaPenilaianWhere,
+        ...(skemaPenilaianProdiId ? { skemaPenilaianProdiId } : {}),
+    };
 
     if (cloProdiId) where.cloProdiId = cloProdiId;
 
@@ -119,7 +149,15 @@ export const getSkemaPerhitungans = async (query, access) => {
             where,
             skip: paginationParams.skip,
             take: paginationParams.take,
-            include: { studyProgram: true, cloProdi: true },
+            include: {
+                cloProdi: {
+                    include: {
+                        skemaPenilaianProdi: {
+                            include: { studyProgram: true },
+                        },
+                    },
+                },
+            },
             orderBy,
         }),
     ]);
@@ -129,10 +167,11 @@ export const getSkemaPerhitungans = async (query, access) => {
 
 export const getSkemaPerhitunganById = async (id, access) => {
     const skema = await findActiveOrThrow(id);
+    const studyProgramId = skema.cloProdi?.skemaPenilaianProdi?.studyProgramId;
 
-    if (access.isRestrictedKaprodi && skema.studyProgramId !== access.studyProgramId) {
+    if (access.isRestrictedKaprodi && studyProgramId !== access.studyProgramId) {
         throwError(403, "Access denied.");
-    } else if (access.isRestrictedKetuaKK && !access.allowedStudyProgramIds.includes(skema.studyProgramId)) {
+    } else if (access.isRestrictedKetuaKK && !access.allowedStudyProgramIds.includes(studyProgramId)) {
         throwError(403, "Access denied.");
     }
 
@@ -141,9 +180,10 @@ export const getSkemaPerhitunganById = async (id, access) => {
 
 export const updateSkemaPerhitungan = async (id, data, access) => {
     const existing = await findActiveOrThrow(id);
+    const studyProgramId = existing.cloProdi?.skemaPenilaianProdi?.studyProgramId;
 
     if (access.isRestrictedKaprodi) {
-        if (existing.studyProgramId !== access.studyProgramId) throwError(403, "Access denied.");
+        if (studyProgramId !== access.studyProgramId) throwError(403, "Access denied.");
 
         const newBobotPembimbing = data.bobotRataRataPembimbing ?? Number(existing.bobotRataRataPembimbing);
         const newBobotPenguji = data.bobotRataRataPenguji ?? Number(existing.bobotRataRataPenguji);
@@ -180,12 +220,12 @@ export const updateSkemaPerhitungan = async (id, data, access) => {
                 payload,
                 oldData: { bobotRataRataPembimbing: existing.bobotRataRataPembimbing, bobotRataRataPenguji: existing.bobotRataRataPenguji },
                 status: "PENDING",
-                studyProgramId: existing.studyProgramId,
+                studyProgramId,
                 requestedById: access.dosen.id,
             },
         });
         return { isPending: true, data: changeRequest };
-    } else if (access.isRestrictedKetuaKK && !access.allowedStudyProgramIds.includes(existing.studyProgramId)) {
+    } else if (access.isRestrictedKetuaKK && !access.allowedStudyProgramIds.includes(studyProgramId)) {
         throwError(403, "Access denied.");
     } else if (!access.isFullAccess && !access.isRestrictedKetuaKK) {
         throwError(403, "Access denied. Hanya Admin, Ketua KK, atau Ketua Prodi yang dapat mengakses.");
@@ -198,16 +238,25 @@ export const updateSkemaPerhitungan = async (id, data, access) => {
     const result = await skemaModel.update({
         where: { id },
         data: { ...data },
-        include: { studyProgram: true, cloProdi: true }
+        include: {
+            cloProdi: {
+                include: {
+                    skemaPenilaianProdi: {
+                        include: { studyProgram: true },
+                    },
+                },
+            },
+        },
     });
     return { isPending: false, data: result };
 };
 
 export const deleteSkemaPerhitungan = async (id, access) => {
     const existing = await findActiveOrThrow(id);
+    const studyProgramId = existing.cloProdi?.skemaPenilaianProdi?.studyProgramId;
 
     if (access.isRestrictedKaprodi) {
-        if (existing.studyProgramId !== access.studyProgramId) throwError(403, "Access denied.");
+        if (studyProgramId !== access.studyProgramId) throwError(403, "Access denied.");
 
         const existingPending = await checkActivePendingRequest({ entityType: "SKEMA_PERHITUNGAN", targetId: id });
         if (existingPending) {
@@ -231,12 +280,12 @@ export const deleteSkemaPerhitungan = async (id, access) => {
                 payload: {},
                 oldData: { bobotRataRataPembimbing: existing.bobotRataRataPembimbing, bobotRataRataPenguji: existing.bobotRataRataPenguji },
                 status: "PENDING",
-                studyProgramId: existing.studyProgramId,
+                studyProgramId,
                 requestedById: access.dosen.id,
             },
         });
         return { isPending: true, data: changeRequest };
-    } else if (access.isRestrictedKetuaKK && !access.allowedStudyProgramIds.includes(existing.studyProgramId)) {
+    } else if (access.isRestrictedKetuaKK && !access.allowedStudyProgramIds.includes(studyProgramId)) {
         throwError(403, "Access denied.");
     } else if (!access.isFullAccess && !access.isRestrictedKetuaKK) {
         throwError(403, "Access denied. Hanya Admin, Ketua KK, atau Ketua Prodi yang dapat mengakses.");
@@ -248,9 +297,9 @@ export const deleteSkemaPerhitungan = async (id, access) => {
     });
 };
 
-export const getBobotUntukClo = async (studyProgramId, cloProdiId) => {
+export const getBobotUntukClo = async (cloProdiId) => {
     const skema = await skemaModel.findFirst({
-        where: { studyProgramId, cloProdiId, deletedAt: null },
+        where: { cloProdiId, deletedAt: null },
     });
 
     if (!skema) throwError(404, "Skema perhitungan belum diatur untuk CLO ini");

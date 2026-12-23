@@ -44,6 +44,11 @@ const router = express.Router();
  *           type: string
  *         description: Filter Skema Penilai by Study Program ID
  *       - in: query
+ *         name: skemaPenilaianProdiId
+ *         schema:
+ *           type: string
+ *         description: Filter Skema Penilai by Skema Penilaian Prodi ID
+ *       - in: query
  *         name: sortBy
  *         schema:
  *           type: string
@@ -91,7 +96,7 @@ router.get(
  *             required:
  *               - peran
  *               - bobot
- *               - studyProgramId
+ *               - skemaPenilaianProdiId
  *             properties:
  *               peran:
  *                 type: string
@@ -101,7 +106,7 @@ router.get(
  *                 type: number
  *                 format: float
  *                 example: 0.6
- *               studyProgramId:
+ *               skemaPenilaianProdiId:
  *                 type: string
  *                 format: uuid
  *     responses:

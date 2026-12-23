@@ -1,10 +1,17 @@
 import prisma from "../config/prisma.js";
+import { getActiveSkemaPenilaianProdi } from "./skemaPenilaianService.js";
 
-// Helper untuk mengambil master data kurikulum asesmen prodi
-const getMasterDataPenilaianProdi = async (studyProgramId) => {
+// Helper untuk mengambil master data kurikulum asesmen prodi dari skema penilaian aktif
+const getMasterDataPenilaianProdi = async (studyProgramId, skemaSidang) => {
+  const activeSkema = await getActiveSkemaPenilaianProdi(
+    studyProgramId,
+    skemaSidang,
+  );
+  if (!activeSkema) return [];
+
   return await prisma.cloProdi.findMany({
     where: {
-      studyProgramId,
+      skemaPenilaianProdiId: activeSkema.id,
       deletedAt: null,
     },
     include: {
@@ -172,15 +179,23 @@ const resolvePenilaiInfo = async (dosenPenilaiId, sidangRegistration) => {
   } else if (isPenguji && !hasMultiplePenguji) {
     bobotPenilai = 1.0;
   } else if (studyProgramId) {
-    // Jika terdapat 2 penilai, cek skema master data prodi
+    // Jika terdapat 2 penilai, cek skema master data prodi (skema penilaian aktif)
     try {
-      const skema = await prisma.skemaPenilaiProdi.findFirst({
-        where: {
-          studyProgramId,
-          peran,
-          deletedAt: null,
-        },
-      });
+      const skemaSidang =
+        sidangRegistration.skemaSidangFinal || sidangRegistration.skemaSidang;
+      const activeSkema = await getActiveSkemaPenilaianProdi(
+        studyProgramId,
+        skemaSidang,
+      );
+      const skema = activeSkema
+        ? await prisma.skemaPenilaiProdi.findFirst({
+            where: {
+              skemaPenilaianProdiId: activeSkema.id,
+              peran,
+              deletedAt: null,
+            },
+          })
+        : null;
 
       if (skema && skema.bobot != null) {
         bobotPenilai = Number(skema.bobot);
@@ -250,7 +265,9 @@ export const getPenilaianBySidangRegistrationId = async ({
     throw error;
   }
 
-  const cloList = await getMasterDataPenilaianProdi(studyProgramId);
+  const skemaSidang =
+    sidangRegistration.skemaSidangFinal || sidangRegistration.skemaSidang;
+  const cloList = await getMasterDataPenilaianProdi(studyProgramId, skemaSidang);
 
   // Cek apakah sidang sudah ditutup
   const revisiTugasAkhir =
@@ -436,7 +453,9 @@ export const savePenilaianTugasAkhir = async ({
   }
 
   // Ambil master data kurikulum prodi untuk membangun Hierarchical Snapshot
-  const cloList = await getMasterDataPenilaianProdi(studyProgramId);
+  const skemaSidang =
+    sidangRegistration.skemaSidangFinal || sidangRegistration.skemaSidang;
+  const cloList = await getMasterDataPenilaianProdi(studyProgramId, skemaSidang);
   if (!cloList.length) {
     const error = new Error(
       "CLO / Jenis Asesmen belum dikonfigurasi untuk Program Studi ini",
@@ -601,7 +620,9 @@ export const getAllPenilaianBySidangRegistrationId = async ({
   }
 
   // 2. Ambil master kurikulum CLO prodi mahasiswa
-  const cloList = await getMasterDataPenilaianProdi(studyProgramId);
+  const skemaSidang =
+    sidangRegistration.skemaSidangFinal || sidangRegistration.skemaSidang;
+  const cloList = await getMasterDataPenilaianProdi(studyProgramId, skemaSidang);
 
   const hasMultiplePembimbing = Boolean(
     sidangRegistration.dosenPembimbing1 && sidangRegistration.dosenPembimbing2,
@@ -610,10 +631,16 @@ export const getAllPenilaianBySidangRegistrationId = async ({
     sidangRegistration.dosenPenguji1 && sidangRegistration.dosenPenguji2,
   );
 
-  // 3. Ambil konfigurasi skema penilai prodi (digunakan untuk fallback preview jika penilai belum submit)
-  const skemaPenilaiList = await prisma.skemaPenilaiProdi.findMany({
-    where: { studyProgramId, deletedAt: null },
-  });
+  // 3. Ambil konfigurasi skema penilai prodi dari skema penilaian aktif (untuk fallback preview)
+  const activeSkema = await getActiveSkemaPenilaianProdi(
+    studyProgramId,
+    skemaSidang,
+  );
+  const skemaPenilaiList = activeSkema
+    ? await prisma.skemaPenilaiProdi.findMany({
+        where: { skemaPenilaianProdiId: activeSkema.id, deletedAt: null },
+      })
+    : [];
 
   const getBobotDefaultPenilai = (peran) => {
     // Jika penilai tunggal -> bobot otomatis 100% (1.0)
