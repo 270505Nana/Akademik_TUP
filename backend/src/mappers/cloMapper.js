@@ -13,14 +13,28 @@ export const mapClo = (clo) => {
     id: clo.id,
     name: clo.name,
     description: clo.description,
-    studyProgramId: clo.studyProgramId,
+    skemaPenilaianProdiId: clo.skemaPenilaianProdiId,
+    studyProgramId: clo.skemaPenilaianProdi?.studyProgramId ?? null,
     createdAt: clo.createdAt,
     updatedAt: clo.updatedAt,
     deletedAt: clo.deletedAt ?? null,
   };
 
-  if (clo.studyProgram !== undefined) {
-    result.studyProgram = clo.studyProgram ? mapStudyProgram(clo.studyProgram) : null;
+  if (clo.skemaPenilaianProdi !== undefined) {
+    result.skemaPenilaianProdi = clo.skemaPenilaianProdi
+      ? {
+          id: clo.skemaPenilaianProdi.id,
+          skemaSidang: clo.skemaPenilaianProdi.skemaSidang,
+          isActive: clo.skemaPenilaianProdi.isActive,
+          studyProgramId: clo.skemaPenilaianProdi.studyProgramId,
+        }
+      : null;
+
+    if (clo.skemaPenilaianProdi?.studyProgram !== undefined) {
+      result.studyProgram = clo.skemaPenilaianProdi.studyProgram
+        ? mapStudyProgram(clo.skemaPenilaianProdi.studyProgram)
+        : null;
+    }
   }
 
   if (clo.subcloProdi !== undefined) {

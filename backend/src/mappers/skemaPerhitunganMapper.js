@@ -1,15 +1,17 @@
 export const mapSkemaPerhitungan = (skema) => {
     if (!skema) return null;
 
+    const studyProgram = skema.cloProdi?.skemaPenilaianProdi?.studyProgram;
     return {
         id: skema.id,
         bobotRataRataPembimbing: Number(skema.bobotRataRataPembimbing),
         bobotRataRataPenguji: Number(skema.bobotRataRataPenguji),
-        studyProgramId: skema.studyProgramId,
         cloProdiId: skema.cloProdiId,
-        studyProgram: skema.studyProgram ? {
-            id: skema.studyProgram.id,
-            name: skema.studyProgram.name,
+        skemaPenilaianProdiId: skema.cloProdi?.skemaPenilaianProdiId ?? null,
+        studyProgramId: skema.cloProdi?.skemaPenilaianProdi?.studyProgramId ?? null,
+        studyProgram: studyProgram ? {
+            id: studyProgram.id,
+            name: studyProgram.name,
         } : undefined,
         cloProdi: skema.cloProdi ? {
             id: skema.cloProdi.id,

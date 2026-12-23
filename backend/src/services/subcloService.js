@@ -26,11 +26,12 @@ export const getSubcloProdis = async (
     if (cloProdiId) {
       const clo = await prisma.cloProdi.findUnique({
         where: { id: cloProdiId },
+        include: { skemaPenilaianProdi: true },
       });
       if (
         !clo ||
         clo.deletedAt ||
-        clo.studyProgramId !== access.studyProgramId
+        clo.skemaPenilaianProdi?.studyProgramId !== access.studyProgramId
       ) {
         const error = new Error(
           "Access denied. Ketua Prodi hanya dapat mengakses data untuk program studinya sendiri."
@@ -50,11 +51,12 @@ export const getSubcloProdis = async (
     if (cloProdiId) {
       const clo = await prisma.cloProdi.findUnique({
         where: { id: cloProdiId },
+        include: { skemaPenilaianProdi: true },
       });
       if (
         !clo ||
         clo.deletedAt ||
-        !access.allowedStudyProgramIds.includes(clo.studyProgramId)
+        !access.allowedStudyProgramIds.includes(clo.skemaPenilaianProdi?.studyProgramId)
       ) {
         const error = new Error(
           "Access denied. Ketua KK hanya dapat mengakses data untuk program studi yang terhubung dengan kelompok keahliannya."
@@ -72,7 +74,10 @@ export const getSubcloProdis = async (
       where.cloProdiId = cloProdiId;
     } else {
       where.cloProdi = {
-        studyProgramId: access.studyProgramId,
+        skemaPenilaianProdi: {
+          studyProgramId: access.studyProgramId,
+          deletedAt: null,
+        },
         deletedAt: null,
       };
     }
@@ -81,7 +86,10 @@ export const getSubcloProdis = async (
       where.cloProdiId = cloProdiId;
     } else {
       where.cloProdi = {
-        studyProgramId: { in: access.allowedStudyProgramIds },
+        skemaPenilaianProdi: {
+          studyProgramId: { in: access.allowedStudyProgramIds },
+          deletedAt: null,
+        },
         deletedAt: null,
       };
     }
@@ -130,7 +138,11 @@ export const getSubcloProdis = async (
 export const getSubcloProdiById = async (id, access) => {
   const subclo = await prisma.subcloProdi.findUnique({
     where: { id },
-    include: { cloProdi: true },
+    include: {
+      cloProdi: {
+        include: { skemaPenilaianProdi: true },
+      },
+    },
   });
 
   if (!subclo || subclo.deletedAt) {
@@ -142,7 +154,7 @@ export const getSubcloProdiById = async (id, access) => {
   if (access.isRestrictedKaprodi) {
     if (
       !access.studyProgramId ||
-      subclo.cloProdi?.studyProgramId !== access.studyProgramId
+      subclo.cloProdi?.skemaPenilaianProdi?.studyProgramId !== access.studyProgramId
     ) {
       const error = new Error(
         "Access denied. Ketua Prodi hanya dapat mengakses data untuk program studinya sendiri."
@@ -153,7 +165,7 @@ export const getSubcloProdiById = async (id, access) => {
   } else if (access.isRestrictedKetuaKK) {
     if (
       !access.allowedStudyProgramIds.includes(
-        subclo.cloProdi?.studyProgramId
+        subclo.cloProdi?.skemaPenilaianProdi?.studyProgramId
       )
     ) {
       const error = new Error(
@@ -176,6 +188,7 @@ export const createSubcloProdi = async (
 ) => {
   const clo = await prisma.cloProdi.findUnique({
     where: { id: cloProdiId },
+    include: { skemaPenilaianProdi: true },
   });
 
   if (!clo || clo.deletedAt) {
@@ -184,8 +197,10 @@ export const createSubcloProdi = async (
     throw error;
   }
 
+  const cloStudyProgramId = clo.skemaPenilaianProdi?.studyProgramId;
+
   if (access.isRestrictedKaprodi) {
-    if (!access.studyProgramId || clo.studyProgramId !== access.studyProgramId) {
+    if (!access.studyProgramId || cloStudyProgramId !== access.studyProgramId) {
       const error = new Error(
         "Access denied. Ketua Prodi hanya dapat membuat data untuk program studinya sendiri."
       );
@@ -193,7 +208,7 @@ export const createSubcloProdi = async (
       throw error;
     }
   } else if (access.isRestrictedKetuaKK) {
-    if (!access.allowedStudyProgramIds.includes(clo.studyProgramId)) {
+    if (!access.allowedStudyProgramIds.includes(cloStudyProgramId)) {
       const error = new Error(
         "Access denied. Ketua KK hanya dapat membuat data Sub-CLO untuk program studi yang terhubung dengan kelompok keahliannya."
       );
@@ -213,7 +228,7 @@ export const createSubcloProdi = async (
         payload: { name, description, cloProdiId },
         oldData: null,
         status: "PENDING",
-        studyProgramId: clo.studyProgramId,
+        studyProgramId: cloStudyProgramId,
         requestedById: access.dosen.id,
       },
     });
@@ -248,7 +263,11 @@ export const createSubcloProdi = async (
 export const updateSubcloProdi = async (id, { name, description }, access) => {
   const existingSubclo = await prisma.subcloProdi.findUnique({
     where: { id },
-    include: { cloProdi: true },
+    include: {
+      cloProdi: {
+        include: { skemaPenilaianProdi: true },
+      },
+    },
   });
 
   if (!existingSubclo || existingSubclo.deletedAt) {
@@ -260,7 +279,7 @@ export const updateSubcloProdi = async (id, { name, description }, access) => {
   if (access.isRestrictedKaprodi) {
     if (
       !access.studyProgramId ||
-      existingSubclo.cloProdi?.studyProgramId !== access.studyProgramId
+      existingSubclo.cloProdi?.skemaPenilaianProdi?.studyProgramId !== access.studyProgramId
     ) {
       const error = new Error(
         "Access denied. Ketua Prodi hanya dapat mengubah data untuk program studinya sendiri."
@@ -332,7 +351,7 @@ export const updateSubcloProdi = async (id, { name, description }, access) => {
           description: existingSubclo.description,
         },
         status: "PENDING",
-        studyProgramId: existingSubclo.cloProdi.studyProgramId,
+        studyProgramId: existingSubclo.cloProdi.skemaPenilaianProdi.studyProgramId,
         requestedById: access.dosen.id,
       },
     });
@@ -352,7 +371,7 @@ export const updateSubcloProdi = async (id, { name, description }, access) => {
   } else if (access.isRestrictedKetuaKK) {
     if (
       !access.allowedStudyProgramIds.includes(
-        existingSubclo.cloProdi?.studyProgramId
+        existingSubclo.cloProdi?.skemaPenilaianProdi?.studyProgramId
       )
     ) {
       const error = new Error(
@@ -384,7 +403,11 @@ export const updateSubcloProdi = async (id, { name, description }, access) => {
 export const deleteSubcloProdi = async (id, access) => {
   const existingSubclo = await prisma.subcloProdi.findUnique({
     where: { id },
-    include: { cloProdi: true },
+    include: {
+      cloProdi: {
+        include: { skemaPenilaianProdi: true },
+      },
+    },
   });
 
   if (!existingSubclo || existingSubclo.deletedAt) {
@@ -396,7 +419,7 @@ export const deleteSubcloProdi = async (id, access) => {
   if (access.isRestrictedKaprodi) {
     if (
       !access.studyProgramId ||
-      existingSubclo.cloProdi?.studyProgramId !== access.studyProgramId
+      existingSubclo.cloProdi?.skemaPenilaianProdi?.studyProgramId !== access.studyProgramId
     ) {
       const error = new Error(
         "Access denied. Ketua Prodi hanya dapat menghapus data untuk program studinya sendiri."
@@ -457,7 +480,7 @@ export const deleteSubcloProdi = async (id, access) => {
           description: existingSubclo.description,
         },
         status: "PENDING",
-        studyProgramId: existingSubclo.cloProdi.studyProgramId,
+        studyProgramId: existingSubclo.cloProdi.skemaPenilaianProdi.studyProgramId,
         requestedById: access.dosen.id,
       },
     });
@@ -477,7 +500,7 @@ export const deleteSubcloProdi = async (id, access) => {
   } else if (access.isRestrictedKetuaKK) {
     if (
       !access.allowedStudyProgramIds.includes(
-        existingSubclo.cloProdi?.studyProgramId
+        existingSubclo.cloProdi?.skemaPenilaianProdi?.studyProgramId
       )
     ) {
       const error = new Error(

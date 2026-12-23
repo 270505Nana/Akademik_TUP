@@ -39,6 +39,11 @@ const router = express.Router();
  *           type: string
  *         description: Filter by Study Program ID
  *       - in: query
+ *         name: skemaPenilaianProdiId
+ *         schema:
+ *           type: string
+ *         description: Filter by Skema Penilaian Prodi ID
+ *       - in: query
  *         name: cloProdiId
  *         schema:
  *           type: string
@@ -91,7 +96,6 @@ router.get(
  *             required:
  *               - bobotRataRataPembimbing
  *               - bobotRataRataPenguji
- *               - studyProgramId
  *               - cloProdiId
  *             properties:
  *               bobotRataRataPembimbing:
@@ -102,8 +106,6 @@ router.get(
  *                 type: number
  *                 format: float
  *                 example: 0.4
- *               studyProgramId:
- *                 type: string
  *               cloProdiId:
  *                 type: string
  *                 description: "ID CLO yang akan diatur bobot perhitungannya"

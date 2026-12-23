@@ -20,12 +20,14 @@ export const mapSubclo = (subclo) => {
           id: subclo.cloProdi.id,
           name: subclo.cloProdi.name,
           description: subclo.cloProdi.description,
-          studyProgramId: subclo.cloProdi.studyProgramId,
+          skemaPenilaianProdiId: subclo.cloProdi.skemaPenilaianProdiId,
+          studyProgramId:
+            subclo.cloProdi.skemaPenilaianProdi?.studyProgramId ?? null,
           createdAt: subclo.cloProdi.createdAt,
           updatedAt: subclo.cloProdi.updatedAt,
           deletedAt: subclo.cloProdi.deletedAt ?? null,
-          ...(subclo.cloProdi.studyProgram !== undefined
-            ? { studyProgram: subclo.cloProdi.studyProgram }
+          ...(subclo.cloProdi.skemaPenilaianProdi?.studyProgram !== undefined
+            ? { studyProgram: subclo.cloProdi.skemaPenilaianProdi.studyProgram }
             : {}),
         }
       : null;

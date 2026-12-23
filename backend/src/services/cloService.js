@@ -8,6 +8,7 @@ export const getCloProdis = async (
   {
     search,
     studyProgramId,
+    skemaPenilaianProdiId,
     sortBy = "name",
     sortOrder = "asc",
     skip,
@@ -51,17 +52,23 @@ export const getCloProdis = async (
   }
 
   const where = { deletedAt: null };
+  const skemaWhere = { deletedAt: null };
 
   if (access.isRestrictedKaprodi) {
-    where.studyProgramId = access.studyProgramId;
+    skemaWhere.studyProgramId = access.studyProgramId;
   } else if (access.isRestrictedKetuaKK) {
     if (studyProgramId) {
-      where.studyProgramId = studyProgramId;
+      skemaWhere.studyProgramId = studyProgramId;
     } else {
-      where.studyProgramId = { in: access.allowedStudyProgramIds };
+      skemaWhere.studyProgramId = { in: access.allowedStudyProgramIds };
     }
   } else if (studyProgramId) {
-    where.studyProgramId = studyProgramId;
+    skemaWhere.studyProgramId = studyProgramId;
+  }
+
+  where.skemaPenilaianProdi = skemaWhere;
+  if (skemaPenilaianProdiId) {
+    where.skemaPenilaianProdiId = skemaPenilaianProdiId;
   }
 
   const searchTerm = (search || "").trim();
@@ -90,7 +97,9 @@ export const getCloProdis = async (
       skip,
       take,
       include: {
-        studyProgram: true,
+        skemaPenilaianProdi: {
+          include: { studyProgram: true },
+        },
         subcloProdi: {
           where: { deletedAt: null },
         },
@@ -109,7 +118,9 @@ export const getCloProdiById = async (id, access) => {
   const clo = await prisma.cloProdi.findUnique({
     where: { id },
     include: {
-      studyProgram: true,
+      skemaPenilaianProdi: {
+        include: { studyProgram: true },
+      },
       subcloProdi: {
         where: { deletedAt: null },
       },
@@ -122,8 +133,9 @@ export const getCloProdiById = async (id, access) => {
     throw error;
   }
 
+  const cloStudyProgramId = clo.skemaPenilaianProdi?.studyProgramId;
   if (access.isRestrictedKaprodi) {
-    if (!access.studyProgramId || clo.studyProgramId !== access.studyProgramId) {
+    if (!access.studyProgramId || cloStudyProgramId !== access.studyProgramId) {
       const error = new Error(
         "Access denied. Ketua Prodi hanya dapat mengakses data untuk program studinya sendiri."
       );
@@ -131,7 +143,7 @@ export const getCloProdiById = async (id, access) => {
       throw error;
     }
   } else if (access.isRestrictedKetuaKK) {
-    if (!access.allowedStudyProgramIds.includes(clo.studyProgramId)) {
+    if (!access.allowedStudyProgramIds.includes(cloStudyProgramId)) {
       const error = new Error(
         "Access denied. Ketua KK hanya dapat mengakses data untuk program studi yang terhubung dengan kelompok keahliannya."
       );
@@ -147,9 +159,21 @@ export const getCloProdiById = async (id, access) => {
  * Membuat data CLO baru atau mengajukan approval change request bila Kaprodi
  */
 export const createCloProdi = async (
-  { name, description, studyProgramId },
+  { name, description, skemaPenilaianProdiId },
   access
 ) => {
+  const skemaPenilaian = await prisma.skemaPenilaianProdi.findUnique({
+    where: { id: skemaPenilaianProdiId },
+    include: { studyProgram: true },
+  });
+  if (!skemaPenilaian || skemaPenilaian.deletedAt) {
+    const error = new Error("Skema Penilaian Prodi tidak ditemukan");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  const studyProgramId = skemaPenilaian.studyProgramId;
+
   if (access.isRestrictedKaprodi) {
     if (!access.studyProgramId || studyProgramId !== access.studyProgramId) {
       const error = new Error(
@@ -168,15 +192,6 @@ export const createCloProdi = async (
     }
   }
 
-  const studyProgram = await prisma.studyProgram.findUnique({
-    where: { id: studyProgramId },
-  });
-  if (!studyProgram || studyProgram.deletedAt) {
-    const error = new Error("Program Studi tidak ditemukan");
-    error.statusCode = 404;
-    throw error;
-  }
-
   // Jika pembuat adalah Kaprodi, alihkan ke antrean persetujuan (menunggu approval Ketua KK)
   if (access.isRestrictedKaprodi) {
     const changeRequest = await prisma.approvalChangeRequest.create({
@@ -185,7 +200,7 @@ export const createCloProdi = async (
         action: "CREATE",
         targetId: null,
         title: `Penambahan CLO: ${name}`,
-        payload: { name, description, studyProgramId },
+        payload: { name, description, skemaPenilaianProdiId },
         oldData: null,
         status: "PENDING",
         studyProgramId,
@@ -208,7 +223,12 @@ export const createCloProdi = async (
   }
 
   const clo = await prisma.cloProdi.create({
-    data: { name, description, studyProgramId },
+    data: { name, description, skemaPenilaianProdiId },
+    include: {
+      skemaPenilaianProdi: {
+        include: { studyProgram: true },
+      },
+    },
   });
 
   return {
@@ -221,17 +241,22 @@ export const createCloProdi = async (
  * Memperbarui data CLO atau mengajukan approval change request bila Kaprodi
  */
 export const updateCloProdi = async (id, { name, description }, access) => {
-  const existingClo = await prisma.cloProdi.findUnique({ where: { id } });
+  const existingClo = await prisma.cloProdi.findUnique({
+    where: { id },
+    include: { skemaPenilaianProdi: true },
+  });
   if (!existingClo || existingClo.deletedAt) {
     const error = new Error("CLO tidak ditemukan");
     error.statusCode = 404;
     throw error;
   }
 
+  const cloStudyProgramId = existingClo.skemaPenilaianProdi?.studyProgramId;
+
   if (access.isRestrictedKaprodi) {
     if (
       !access.studyProgramId ||
-      existingClo.studyProgramId !== access.studyProgramId
+      cloStudyProgramId !== access.studyProgramId
     ) {
       const error = new Error(
         "Access denied. Ketua Prodi hanya dapat mengubah data untuk program studinya sendiri."
@@ -303,7 +328,7 @@ export const updateCloProdi = async (id, { name, description }, access) => {
           description: existingClo.description,
         },
         status: "PENDING",
-        studyProgramId: existingClo.studyProgramId,
+        studyProgramId: cloStudyProgramId,
         requestedById: access.dosen.id,
       },
     });
@@ -321,7 +346,7 @@ export const updateCloProdi = async (id, { name, description }, access) => {
       },
     };
   } else if (access.isRestrictedKetuaKK) {
-    if (!access.allowedStudyProgramIds.includes(existingClo.studyProgramId)) {
+    if (!access.allowedStudyProgramIds.includes(cloStudyProgramId)) {
       const error = new Error(
         "Access denied. Ketua KK hanya dapat mengubah data untuk program studi yang terhubung dengan kelompok keahliannya."
       );
@@ -337,6 +362,11 @@ export const updateCloProdi = async (id, { name, description }, access) => {
       description:
         description !== undefined ? description : existingClo.description,
     },
+    include: {
+      skemaPenilaianProdi: {
+        include: { studyProgram: true },
+      },
+    },
   });
 
   return {
@@ -349,17 +379,22 @@ export const updateCloProdi = async (id, { name, description }, access) => {
  * Menghapus data CLO (soft delete) atau mengajukan approval change request bila Kaprodi
  */
 export const deleteCloProdi = async (id, access) => {
-  const existingClo = await prisma.cloProdi.findUnique({ where: { id } });
+  const existingClo = await prisma.cloProdi.findUnique({
+    where: { id },
+    include: { skemaPenilaianProdi: true },
+  });
   if (!existingClo || existingClo.deletedAt) {
     const error = new Error("CLO tidak ditemukan");
     error.statusCode = 404;
     throw error;
   }
 
+  const cloStudyProgramId = existingClo.skemaPenilaianProdi?.studyProgramId;
+
   if (access.isRestrictedKaprodi) {
     if (
       !access.studyProgramId ||
-      existingClo.studyProgramId !== access.studyProgramId
+      cloStudyProgramId !== access.studyProgramId
     ) {
       const error = new Error(
         "Access denied. Ketua Prodi hanya dapat menghapus data untuk program studinya sendiri."
@@ -420,7 +455,7 @@ export const deleteCloProdi = async (id, access) => {
           description: existingClo.description,
         },
         status: "PENDING",
-        studyProgramId: existingClo.studyProgramId,
+        studyProgramId: cloStudyProgramId,
         requestedById: access.dosen.id,
       },
     });
@@ -438,7 +473,7 @@ export const deleteCloProdi = async (id, access) => {
       },
     };
   } else if (access.isRestrictedKetuaKK) {
-    if (!access.allowedStudyProgramIds.includes(existingClo.studyProgramId)) {
+    if (!access.allowedStudyProgramIds.includes(cloStudyProgramId)) {
       const error = new Error(
         "Access denied. Ketua KK hanya dapat menghapus data untuk program studi yang terhubung dengan kelompok keahliannya."
       );

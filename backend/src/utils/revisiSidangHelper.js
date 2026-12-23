@@ -1,4 +1,5 @@
 import prisma from "../config/prisma.js";
+import { getActiveSkemaPenilaianProdi } from "../services/skemaPenilaianService.js";
 
 /**
  * Mencari periode pelaksanaan sidang yang aktif (isOpen: true) atau yang terakhir aktif
@@ -31,8 +32,16 @@ export const calculateSkemaPerhitunganNilai = async (sidangRegistration) => {
   const studyProgramId = sidangRegistration.mahasiswa?.studyProgramId;
   if (!studyProgramId) return [];
 
+  const skemaSidang =
+    sidangRegistration.skemaSidangFinal || sidangRegistration.skemaSidang;
+  const activeSkema = await getActiveSkemaPenilaianProdi(
+    studyProgramId,
+    skemaSidang,
+  );
+  if (!activeSkema) return [];
+
   const cloList = await prisma.cloProdi.findMany({
-    where: { studyProgramId, deletedAt: null },
+    where: { skemaPenilaianProdiId: activeSkema.id, deletedAt: null },
     include: {
       subcloProdi: { where: { deletedAt: null }, orderBy: { name: "asc" } },
       jenisAsesmenClo: { where: { deletedAt: null }, orderBy: { createdAt: "asc" } },
@@ -43,7 +52,7 @@ export const calculateSkemaPerhitunganNilai = async (sidangRegistration) => {
   if (!cloList.length) return [];
 
   const skemaPenilaiList = await prisma.skemaPenilaiProdi.findMany({
-    where: { studyProgramId, deletedAt: null },
+    where: { skemaPenilaianProdiId: activeSkema.id, deletedAt: null },
   });
 
   const hasMultiplePembimbing = Boolean(
@@ -61,9 +70,10 @@ export const calculateSkemaPerhitunganNilai = async (sidangRegistration) => {
     return 0.5;
   };
 
+  const cloIds = cloList.map((c) => c.id);
   const skemaPerhitunganList =
     await prisma.skemaPerhitunganNilaiBeritaAcaraTugasAkhirProdi.findMany({
-      where: { studyProgramId, deletedAt: null },
+      where: { cloProdiId: { in: cloIds }, deletedAt: null },
     });
 
   const getBobotRaRbClo = (cloId) => {

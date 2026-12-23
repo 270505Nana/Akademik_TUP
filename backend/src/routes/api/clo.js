@@ -44,6 +44,11 @@ const router = express.Router();
  *           type: string
  *         description: Filter CLO by Study Program ID
  *       - in: query
+ *         name: skemaPenilaianProdiId
+ *         schema:
+ *           type: string
+ *         description: Filter CLO by Skema Penilaian Prodi ID
+ *       - in: query
  *         name: sortBy
  *         schema:
  *           type: string
@@ -91,7 +96,7 @@ router.get(
  *             required:
  *               - name
  *               - description
- *               - studyProgramId
+ *               - skemaPenilaianProdiId
  *             properties:
  *               name:
  *                 type: string
@@ -99,7 +104,7 @@ router.get(
  *               description:
  *                 type: string
  *                 example: Mampu menerapkan komunikasi secara efektif.
- *               studyProgramId:
+ *               skemaPenilaianProdiId:
  *                 type: string
  *     responses:
  *       201:
