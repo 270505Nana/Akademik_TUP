@@ -9,6 +9,7 @@
   align-items: center;
   justify-content: center;
   z-index: 9999;
+  padding: 16px;
 }
 
 .vm-container {
@@ -74,6 +75,9 @@
   cursor: pointer;
   color: #6B7280;
   padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 /* STEPPER */
@@ -92,7 +96,7 @@
   align-items: center;
   gap: 6px;
   cursor: pointer;
-  zIndex: 2;
+  z-index: 2;
 }
 
 .vm-step-circle {
@@ -105,23 +109,42 @@
   justify-content: center;
   font-weight: 600;
   transition: all 0.2s;
+  box-sizing: border-box;
 }
 
 .vm-step-circle.active-1 { background: #10B981; }
 .vm-step-circle.inactive-1 { background: #E5E7EB; color: #6B7280; }
 .vm-step-circle.active-2 { background: #E11D48; }
+.vm-step-circle.current-1 { border: 3px solid #D1FAE5; }
+.vm-step-circle.current-2 { border: 3px solid #FFE4E6; }
 
 .vm-step-label {
   font-size: 12px;
+  font-weight: 500;
+  color: #6B7280;
+}
+
+.vm-step-label.active-1 {
+  font-weight: 700;
+  color: #10B981;
+}
+
+.vm-step-label.active-2 {
+  font-weight: 700;
+  color: #E11D48;
 }
 
 .vm-step-line {
   width: 100px;
   height: 2px;
-  margin: 0 -15px;
+  margin: 15px -15px 0;
   align-self: flex-start;
-  margin-top: 15px;
+  background: #E5E7EB;
   z-index: 1;
+}
+
+.vm-step-line.completed {
+  background: #10B981;
 }
 
 /* BODY & CONTENT */
@@ -129,6 +152,14 @@
   flex: 1;
   overflow-y: auto;
   padding: 20px;
+}
+
+.vm-step1-section {
+  margin-bottom: 20px;
+}
+
+.vm-step2-body {
+  padding: 0 !important;
 }
 
 .vm-section-heading {
@@ -140,10 +171,20 @@
   margin-bottom: 8px;
 }
 
+.vm-section-heading-files {
+  margin-bottom: 10px;
+}
+
 .vm-info-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0 16px;
+}
+
+@media (max-width: 600px) {
+  .vm-info-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .vm-info-row {
@@ -170,14 +211,95 @@
 }
 
 /* FILE CARDS */
+.vm-empty-files {
+  padding: 16px;
+  background-color: #F9FAFB;
+  border-radius: 8px;
+  border: 1px dashed #D1D5DB;
+  text-align: center;
+}
+
+.vm-empty-files p {
+  font-size: 13px;
+  color: #6B7280;
+  margin: 0;
+}
+
+.vm-file-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .vm-file-card {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   padding: 10px 14px;
   border: 1px solid #E2E8F0;
   border-radius: 8px;
   background: #F8FAFC;
+  flex-wrap: wrap;
+}
+
+.vm-file-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.vm-file-icon {
+  flex-shrink: 0;
+}
+
+.vm-file-icon.skta {
+  color: #10B981;
+}
+
+.vm-file-icon.evidence {
+  color: #C0182A;
+}
+
+.vm-file-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.vm-file-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.vm-file-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1E293B;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vm-file-tag-reused {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #F5F3FF;
+  color: #7C3AED;
+  border: 1px solid #DDD6FE;
+  white-space: nowrap;
+}
+
+.vm-file-error {
+  color: #EF4444;
+  font-size: 11px;
+  display: block;
+  margin-top: 2px;
 }
 
 .vm-file-actions {
@@ -214,6 +336,12 @@
   cursor: pointer;
 }
 
+.vm-btn-preview:disabled,
+.vm-btn-download:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* TABS APPROVE / REJECT */
 .vm-tabs {
   display: flex;
@@ -229,8 +357,19 @@
   font-size: 14px;
   border: none;
   background: none;
+  color: #6B7280;
   cursor: pointer;
   transition: all 0.15s ease;
+}
+
+.vm-tab-btn.active-approve {
+  border-bottom: 3px solid #16A34A;
+  color: #16A34A;
+}
+
+.vm-tab-btn.active-reject {
+  border-bottom: 3px solid #DC2626;
+  color: #DC2626;
 }
 
 .vm-alert-box {
@@ -241,8 +380,84 @@
   gap: 12px;
   align-items: flex-start;
 }
-.vm-alert-box.purple { background: #F5F3FF; border-left: 4px solid #7C3AED; color: #5B21B6; }
-.vm-alert-box.red { background: #FEF2F2; border-left: 4px solid #DC2626; color: #B91C1C; }
+
+.vm-alert-box.purple {
+  background: #F5F3FF;
+  border-left: 4px solid #7C3AED;
+  color: #5B21B6;
+}
+
+.vm-alert-box.red {
+  background: #FEF2F2;
+  border-left: 4px solid #DC2626;
+  color: #B91C1C;
+}
+
+.vm-alert-emoji {
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.vm-alert-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.vm-alert-desc {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.vm-alert-error-text {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.vm-section-spaced {
+  margin-bottom: 16px;
+}
+
+.vm-section-upload {
+  margin-bottom: 24px;
+}
+
+.vm-required-mark {
+  color: #DC2626;
+}
+
+.dm-check-readonly {
+  cursor: default !important;
+  opacity: 0.85;
+}
+
+.vm-file-exists-spaced {
+  margin-bottom: 8px;
+}
+
+.vm-hidden-input {
+  display: none;
+}
+
+.vm-upload-sub-hint {
+  font-size: 11px;
+  color: #9CA3AF;
+  margin-top: 2px;
+}
+
+.vm-upload-format-hint {
+  font-size: 11px;
+  color: #9CA3AF;
+  margin-top: 4px;
+}
+
+.vm-reject-date-hint {
+  font-size: 11px;
+  color: #6B7280;
+  margin-top: 6px;
+}
 
 /* FOOTER */
 .vm-footer {
@@ -313,4 +528,56 @@
   height: 90vh;
   display: flex;
   flex-direction: column;
+}
+
+.vm-preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: #2a2a2a;
+  border-bottom: 1px solid #3a3a3a;
+  flex-shrink: 0;
+}
+
+.vm-preview-title {
+  margin: 0;
+  font-size: 13px;
+  color: #e5e7eb;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 80%;
+}
+
+.vm-preview-close {
+  background: none;
+  border: none;
+  color: #9ca3af;
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+}
+
+.vm-preview-content {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vm-preview-iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: block;
+}
+
+.vm-preview-image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
 }

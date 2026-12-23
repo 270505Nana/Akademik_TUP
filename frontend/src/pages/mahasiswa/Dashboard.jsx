@@ -1,180 +1,204 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { Menu, Loader } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  Menu,
+  GraduationCap,
+  BookOpen,
+  MapPin,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  Lock,
+  UserCheck,
+  Calendar,
+  FileText,
+  ArrowRight,
+} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import SidebarMahasiswa from '../../components/sidebar/SidebarMahasiswa';
-import '../dashboard.css';
+import '../../style/css/mahasiswa/dashboard.css';
 import { useAuth } from '../../context/AuthContext';
 import { useStudent } from '../../context/StudentContext';
 
-import api, { downloadSK, getSidangPeriods, getYudisiumPeriods } from '../../service/api';
-import { determineSkStatus, STATUS_SK } from '../../components/common/Skstatushelper';
-import { STATUS_SIDANG, SIDANG_STATUS_CONFIG, determineSidangStatus } from '../../components/admin/sidang/Sidangstatushelper';
-
-const extractData = (res) => {
-  if (!res) return {};
-  if (res.data && res.data.data) return res.data.data;
-  if (res.data) return res.data;
-  return res;
-};
-
-const normalizeRegistration = (raw) => {
-  if (Array.isArray(raw)) return raw[0] ?? null;
-  return raw ?? null;
-};
-
-const toRowBadge = (cfg) => ({
-  bg: cfg.badgeBg,
-  color: cfg.badgeColor,
-  label: cfg.label,
-});
-
-const SIDANG_KETERANGAN_LABEL = {
-  [STATUS_SIDANG.BELUM_DAFTAR]: 'Selesaikan pengisian formulir pendaftaran.',
-  [STATUS_SIDANG.PROSES_REGISTRASI]: 'Lanjutkan dan selesaikan unggah berkas.',
-  [STATUS_SIDANG.DALAM_PROSES]: 'Menunggu validasi dokumen oleh admin.',
-  [STATUS_SIDANG.PERLU_REVISI]: 'Terdapat berkas yang harus kamu perbaiki.',
-  [STATUS_SIDANG.REVISI_DIPERBARUI]: 'Menunggu ulang verifikasi admin.',
-};
-
-const getSidangKeteranganText = (status, assignedPeriode) => {
-  const cfg = SIDANG_STATUS_CONFIG[status];
-  if (!cfg) return '—';
-
-  if (status === STATUS_SIDANG.PENDAFTARAN_DITERIMA) {
-    return `Pendaftaran diterima. Kamu dijadwalkan pada ${assignedPeriode?.name ?? 'periode ini'}.`;
-  }
-
-  if (status === STATUS_SIDANG.SIAP_SIDANG) {
-    return `Kamu siap sidang! Dijadwalkan pada ${assignedPeriode?.name ?? 'periode ini'}.`;
-  }
-
-  return SIDANG_KETERANGAN_LABEL[status] ?? cfg.label;
-};
-
-const LOCKED_BADGE = { bg: '#F3F4F6', color: '#6B7280', label: 'TERKUNCI' };
-
-const formatPeriodSubtitle = (periode) => {
-  if (!periode) return '';
-  const nameLower = (periode.name || '').toLowerCase();
-  const semester = nameLower.includes('genap')
-    ? 'Genap'
-    : nameLower.includes('ganjil')
-      ? 'Ganjil'
-      : 'Umum';
-  const periodVal = periode.period || '';
-
-  if (semester !== 'Umum' && periodVal) {
-    return `Semester ${semester} ${periodVal}`;
-  }
-  if (semester !== 'Umum') {
-    return `Semester ${semester}`;
-  }
-  return periode.name || (periodVal ? `Tahun Ajaran ${periodVal}` : '');
-};
-
-const formatDateRangeCompact = (start, end) => {
-  if (!start || !end) return '—';
-  const s = new Date(start);
-  const e = new Date(end);
-  const sameYear = s.getFullYear() === e.getFullYear();
-  const sameMonth = sameYear && s.getMonth() === e.getMonth();
-  if (sameMonth) {
-    return `${s.getDate()} - ${e.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`;
-  }
-  if (sameYear) {
-    return `${s.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })} – ${e.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}`;
-  }
-  return `${s.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })} – ${e.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}`;
-};
-
-const formatDateShort = (d) =>
-  new Date(d).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-
-const pickRelevantPeriod = (list = []) => {
-  if (!Array.isArray(list) || list.length === 0) return null;
-  const flat = [];
-  list.forEach(item => {
-    if (!item) return;
-    if (item.pendaftaran || item.pelaksanaan) {
-      if (item.pendaftaran) flat.push(item.pendaftaran);
-      if (item.pelaksanaan) flat.push(item.pelaksanaan);
-    } else {
-      flat.push(item);
-    }
+const formatDateShort = (d) => {
+  if (!d) return '—';
+  const parsed = d instanceof Date ? d : new Date(d);
+  if (Number.isNaN(parsed.getTime())) return '—';
+  return parsed.toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
   });
-  if (flat.length === 0) return null;
-  const open = flat.find(p => p && p.isOpen === true);
-  if (open) return { ...open, state: 'aktif' };
-
-  const now = new Date();
-  const upcoming = flat
-    .filter(p => p && new Date(p.startDate) > now)
-    .sort((a, b) => new Date(a.startDate) - new Date(b.startDate));
-  if (upcoming.length > 0) return { ...upcoming[0], state: 'mendatang' };
-  const past = [...flat].sort((a, b) => new Date(b?.endDate || 0) - new Date(a?.endDate || 0));
-  return past.length > 0 ? { ...past[0], state: 'selesai' } : null;
 };
 
-const skBadgeStyle = (status) => {
-  const map = {
-    [STATUS_SK.SUDAH_TERBIT]: { bg: '#D1FAE5', color: '#059669', label: 'DISETUJUI' },
-    [STATUS_SK.BELUM_TERBIT]: { bg: '#FEF3C7', color: '#D97706', label: 'PERLU REVISI' },
-    [STATUS_SK.DALAM_PROSES]: { bg: '#DBEAFE', color: '#1D4ED8', label: 'DIVERIFIKASI' },
-    [STATUS_SK.EXPIRED]: { bg: '#EDE9FE', color: '#5B21B6', label: 'KADALUARSA' },
-    [STATUS_SK.DRAFT]: { bg: '#F3F4F6', color: '#4B5563', label: 'DRAFT PENDAFTARAN' },
-    null: { bg: '#F3F4F6', color: '#6B7280', label: 'TERKUNCI' },
-  };
-  return map[status] ?? map[null];
+const addBusinessDays = (dateStr, daysToAdd) => {
+  if (!dateStr) return null;
+  const date = new Date(dateStr);
+  if (Number.isNaN(date.getTime())) return null;
+  let added = 0;
+  while (added < daysToAdd) {
+    date.setDate(date.getDate() + 1);
+    const day = date.getDay();
+    if (day !== 0 && day !== 6) {
+      added += 1;
+    }
+  }
+  return date;
 };
 
-const skKeteranganText = (status) => {
-  if (status === STATUS_SK.SUDAH_TERBIT) return 'Dokumen SK TA telah terbit dan lengkap.';
-  if (status === STATUS_SK.DALAM_PROSES) return 'Menunggu validasi dokumen SK TA oleh admin.';
-  if (status === STATUS_SK.EXPIRED) return 'Masa berlaku SK TA telah habis, harap perpanjang.';
-  if (status === STATUS_SK.BELUM_TERBIT) return 'Terdapat kesalahan pada pengajuan SK TA kamu.';
-  if (status === STATUS_SK.DRAFT) return 'Draft tersimpan. Lanjutkan upload dokumen untuk memproses pengajuan.';
-  return 'Selesaikan pengajuan SK TA terlebih dahulu.';
+const calculateCountdownLabel = (dateStr) => {
+  if (!dateStr) return null;
+  const target = new Date(dateStr);
+  if (Number.isNaN(target.getTime())) return null;
+  const today = new Date();
+  target.setHours(0, 0, 0, 0);
+  today.setHours(0, 0, 0, 0);
+  const diffDays = Math.round((target - today) / (1000 * 60 * 60 * 24));
+  if (diffDays === 0) return 'Hari Ini';
+  if (diffDays > 0) return `H-${diffDays}`;
+  return null;
 };
 
-const RowBadge = ({ style: s, isTextOnly = false }) => (
-  <span
-    style={{
-      background: isTextOnly ? 'transparent' : s.bg,
-      color: s.color,
-      fontSize: isTextOnly ? '11px' : '8.5px',
-      fontWeight: isTextOnly ? 600 : 800,
-      padding: isTextOnly ? 0 : '4px 8px',
-      borderRadius: '4px',
-      textTransform: isTextOnly ? 'none' : 'uppercase',
-      letterSpacing: isTextOnly ? 'normal' : '0.04em',
-      display: 'inline-block'
-    }}
-  >
-    {s.label}
+const DUMMY_DASHBOARD_DATA = {
+  student: {
+    namaLengkap: 'Kayla Saniyya Wardhany',
+    nim: '100987926',
+    studyProgramNama: 'S1 Sains Data (Data Science)',
+    kelas: 'SD-01-08',
+    angkatan: '2022',
+    dosenWaliNama: 'Agatha Dinarah Sri Rumestri',
+  },
+  sidang: {
+    statusVariant: 'success',
+    statusLabel: 'Terjadwal',
+    tanggalSidang: '2026-12-08',
+    waktu: '09:00 – 11:00',
+    lokasi: 'Ruang Sidang FIF-304 - Gd. TULT Lt. 3',
+    pembimbing1: 'Dr. Ahmad Fauzi',
+    pembimbing2: 'Agatha Dinarah Sri Rumestri, M.T.',
+    penguji1: 'Dr. Rina Kusumawati, S.T., M.T.',
+    penguji2: 'Siti Aminah, M.T.',
+    berkasSidang: '3/3 (Lolos)',
+    catatanKehadiran: 'Hadir 15 menit lebih awal · Jas almamater',
+    skema: 'Sidang Reguler',
+  },
+  tugasAkhir: {
+    statusVariant: 'success',
+    statusLabel: 'SK Aktif',
+    judul:
+      'Implementasi Gradient Boosting dan SHAP untuk Prediksi Churn Pelanggan pada Platform E-Commerce',
+    pembimbing1: 'Dr. Ahmad Fauzi',
+    pembimbing2: 'Agatha Dinarah Sri Rumestri, M.T.',
+    nomorSk: '042/SK-TA/FIF/2026',
+    masaBerlaku: 'Berlaku s.d. 30 Des 2026',
+    kelompokKeahlian: 'Data Science & Intelligent Systems',
+  },
+  timeline: {
+    periodeNama: 'Semester Ganjil 2026/2027',
+    statusVariant: 'success',
+    statusLabel: 'Sedang Berlangsung',
+    items: [
+      {
+        id: 'pendaftaran-sidang',
+        label: 'Pendaftaran Sidang',
+        value: '1 Okt – 30 Nov 2026',
+        icon: 'calendar',
+        isActive: false,
+      },
+      {
+        id: 'pelaksanaan-sidang',
+        label: 'Pelaksanaan Sidang',
+        value: '7 Des – 19 Des 2026',
+        icon: 'graduation',
+        isActive: true,
+      },
+      {
+        id: 'pendaftaran-yudisium',
+        label: 'Pendaftaran Yudisium',
+        value: '21 Des – 30 Des 2026',
+        icon: 'clock',
+        isActive: false,
+      },
+      {
+        id: 'batas-revisi',
+        label: 'Batas Akhir Revisi',
+        value: '28 Des 2026',
+        icon: 'file',
+        isActive: false,
+      },
+    ],
+  },
+  progressList: [
+    {
+      id: 'sk-ta',
+      tahapan: 'Pengajuan SK Tugas Akhir',
+      statusVariant: 'success',
+      statusLabel: 'Aktif',
+      iconType: 'default',
+      ringkasan: 'SK 042/SK-TA/FIF/2026 · Berlaku s.d. 30 Des 2026',
+      aksiLabel: 'Lihat SK TA',
+      aksiPath: '/mahasiswa/pengajuan-sk',
+    },
+    {
+      id: 'sidang',
+      tahapan: 'Pendaftaran & Pelaksanaan Sidang',
+      statusVariant: 'success',
+      statusLabel: 'Terjadwal',
+      iconType: 'default',
+      ringkasan: 'Berkas 3/3 lolos · Sidang 8 Des 2026 (09:00 WIB)',
+      aksiLabel: 'Detail Sidang',
+      aksiPath: '/mahasiswa/pendaftaran-sidang',
+    },
+    {
+      id: 'yudisium',
+      tahapan: 'Pendaftaran Yudisium',
+      statusVariant: 'locked',
+      statusLabel: 'Menunggu Sidang',
+      iconType: 'lock',
+      ringkasan: 'Dibuka setelah pelaksanaan sidang dan revisi disetujui penguji',
+      aksiLabel: 'Persyaratan Yudisium',
+      aksiPath: '/mahasiswa/pendaftaran-yudisium',
+    },
+    {
+      id: 'skl',
+      tahapan: 'Penerbitan SKL & Transkrip',
+      statusVariant: 'locked',
+      statusLabel: 'Belum Terbit',
+      iconType: 'skl',
+      ringkasan: 'Tersedia untuk diunduh setelah kelulusan yudisium disahkan',
+      aksiLabel: 'Lihat Status SKL',
+      aksiPath: '/mahasiswa/pendaftaran-yudisium',
+    },
+  ],
+};
+
+const StatusIcon = ({ variant, type = 'default' }) => {
+  if (type === 'lock') return <Lock size={14} />;
+  if (type === 'skl') return <UserCheck size={14} />;
+  if (variant === 'success') return <CheckCircle2 size={14} />;
+  if (variant === 'warning' || variant === 'danger') return <AlertCircle size={14} />;
+  if (variant === 'info') return <Clock size={14} />;
+  return <Lock size={14} />;
+};
+
+const StatusIndicator = ({ variant, label, iconType = 'default', extraText = null }) => (
+  <span className={`dash-status-inline is-${variant}`}>
+    <StatusIcon variant={variant} type={iconType} />
+    <span>{label}</span>
+    {extraText && (
+      <>
+        <span className="dash-status-dot">·</span>
+        <span className="dash-status-countdown">{extraText}</span>
+      </>
+    )}
   </span>
 );
 
-const TextLinkAction = ({ onClick, children, disabled }) => (
-  <button
-    onClick={onClick}
-    disabled={disabled}
-    style={{
-      fontSize: '11px',
-      fontWeight: 800,
-      background: 'none',
-      border: 'none',
-      color: disabled ? '#9CA3AF' : '#C0182A',
-      cursor: disabled ? 'not-allowed' : 'pointer',
-      padding: 0,
-      textDecoration: 'none',
-      transition: 'color 0.2s',
-    }}
-    onMouseEnter={(e) => !disabled && (e.currentTarget.style.color = '#8B0F1E')}
-    onMouseLeave={(e) => !disabled && (e.currentTarget.style.color = '#C0182A')}
-  >
-    {children}
-  </button>
-);
+const TimelineIcon = ({ type }) => {
+  if (type === 'graduation') return <GraduationCap size={13} />;
+  if (type === 'clock') return <Clock size={13} />;
+  if (type === 'file') return <FileText size={13} />;
+  return <Calendar size={13} />;
+};
 
 const DashboardMahasiswa = () => {
   const navigate = useNavigate();
@@ -182,458 +206,281 @@ const DashboardMahasiswa = () => {
 
   const { user } = useAuth();
   const { student } = useStudent();
-  const activeStudentId = student?.mahasiswaId || student?.id || user?.id;
 
-  const namaDisplay = student?.namaLengkap || user?.username || 'Mahasiswa';
-  const nimDisplay = student?.nim || null;
-  const prodiDisplay = student?.studyProgramNama || null;
-  const kelasDisplay = student?.kelas || null;
-  const angkatanDisplay = student?.angkatan || null;
-  const dosenWaliDisplay = student?.dosenWaliNama || null;
+  const dummy = DUMMY_DASHBOARD_DATA;
+  const namaDisplay = student?.namaLengkap || user?.username || dummy.student.namaLengkap;
+  const nimDisplay = student?.nim || dummy.student.nim;
+  const prodiDisplay = student?.studyProgramNama || dummy.student.studyProgramNama;
+  const kelasDisplay = student?.kelas || dummy.student.kelas;
+  const angkatanDisplay = student?.angkatan || dummy.student.angkatan;
+  const dosenWaliDisplay = student?.dosenWaliNama || dummy.student.dosenWaliNama;
 
-  const [loadingDashboard, setLoadingDashboard] = useState(true);
+  const tanggalSidangFormatted = formatDateShort(dummy.sidang.tanggalSidang);
+  const batasRevisiDate = addBusinessDays(dummy.sidang.tanggalSidang, 5);
+  const batasRevisiFormatted = formatDateShort(batasRevisiDate);
+  const countdownText = calculateCountdownLabel(dummy.sidang.tanggalSidang);
 
-  const [skStatus, setSkStatus] = useState(null);
-  const [sktaRequest, setSktaRequest] = useState(null);
-
-  const [sidangRegStatus, setSidangRegStatus] = useState(null);
-  const [sidangAssignedPeriode, setSidangAssignedPeriode] = useState(null);
-  const [sidangResponse, setSidangResponse] = useState(null);
-
-  const [pendaftaranSidang, setPendaftaranSidang] = useState(null);
-  const [pelaksanaanSidang, setPelaksanaanSidang] = useState(null);
-  const [pendaftaranYudisium, setPendaftaranYudisium] = useState(null);
-  const [pelaksanaanYudisium, setPelaksanaanYudisium] = useState(null);
-  const [loadingPeriode, setLoadingPeriode] = useState(true);
-
-  const [downloadingSk, setDownloadingSk] = useState(false);
-
-  const handleUnduhSK = async () => {
-    if (!sktaRequest?.id) return;
-    setDownloadingSk(true);
-    try {
-      const blob = await downloadSK(sktaRequest.id);
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = blob.filename || `SKTA_${namaDisplay}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
-    } catch (err) {
-      console.error('Gagal unduh SK:', err);
-      alert('Gagal mengunduh SK. Coba lagi.');
-    } finally {
-      setDownloadingSk(false);
-    }
-  };
-
-  const fetchDashboardData = useCallback(async () => {
-    if (!activeStudentId) {
-      setLoadingDashboard(false);
-      return;
-    }
-
-    setLoadingDashboard(true);
-    try {
-      const res = await api.get('/api/mahasiswa/dashboard');
-      const payload = extractData(res);
-
-      const skta = payload.sktaRequest || null;
-      setSktaRequest(skta);
-      const computedSkStatus = determineSkStatus(skta);
-      setSkStatus(computedSkStatus);
-
-      const sidangPeriodsRaw = payload.sidangPeriods || [];
-      const yudisiumPeriodsRaw = payload.yudisiumPeriods || [];
-
-      const sDaftar = pickRelevantPeriod(sidangPeriodsRaw.filter(p => {
-        const c = p.category?.toLowerCase();
-        return c === 'pendaftaran';
-      }));
-      const sPelaksanaan = pickRelevantPeriod(sidangPeriodsRaw.filter(p => {
-        const c = p.category?.toLowerCase();
-        return c === 'pelaksanaan';
-      }));
-
-      const yDaftar = pickRelevantPeriod(yudisiumPeriodsRaw.filter(p => {
-        const c = p.category?.toLowerCase();
-        return c === 'pendaftaran';
-      }));
-      const yPelaksanaan = pickRelevantPeriod(yudisiumPeriodsRaw.filter(p => {
-        const c = p.category?.toLowerCase();
-        return c === 'pelaksanaan';
-      }));
-
-      setSidangPeriode(sDaftar);
-      setSidangPelaksanaan(sPelaksanaan);
-      setYudisiumPeriode(yDaftar);
-      setYudisiumPelaksanaan(yPelaksanaan);
-
-      if (computedSkStatus !== STATUS_SK.SUDAH_TERBIT) {
-        setSidangRegStatus(STATUS_SIDANG.BELUM_DAFTAR);
-        setSidangAssignedPeriode(null);
-        setSidangResponse(null);
-      } else {
-        const rawSidangReg = payload.sidangRegistrations || [];
-        const registration = normalizeRegistration(rawSidangReg);
-        setSidangResponse(registration);
-
-        if (!registration) {
-          setSidangRegStatus(determineSidangStatus(null, null, null));
-          setSidangAssignedPeriode(null);
-          return;
-        }
-
-        const allPeriods = await getSidangPeriods().catch(() => []);
-        const flatPeriods = [];
-        (allPeriods ?? []).forEach(item => {
-          if (!item) return;
-          if (item.pendaftaran || item.pelaksanaan) {
-            if (item.pendaftaran) flatPeriods.push(item.pendaftaran);
-            if (item.pelaksanaan) flatPeriods.push(item.pelaksanaan);
-          } else {
-            flatPeriods.push(item);
-          }
-        });
-        const assignedPeriode = registration.sidangPeriodId
-          ? (flatPeriods.find(p => p.id === registration.sidangPeriodId) ?? null)
-          : null;
-
-        const status = determineSidangStatus(registration, null, assignedPeriode);
-        setSidangRegStatus(status);
-        setSidangAssignedPeriode(
-          assignedPeriode
-            ? { ...assignedPeriode, name: formatPeriodSubtitle(assignedPeriode) }
-            : null
-        );
-        setSidangResponse(registration);
-
-      }
-    } catch (err) {
-      console.error("Gagal memuat data dashboard:", err);
-      setSkStatus(null);
-      setSidangRegStatus(null);
-    } finally {
-      setLoadingDashboard(false);
-    }
-  }, [activeStudentId]);
-
-  useEffect(() => {
-    fetchDashboardData();
-  }, [fetchDashboardData]);
-
-  useEffect(() => {
-    const fetchPeriode = async () => {
-      setLoadingPeriode(true);
-      try {
-        const [sidangList, yudisiumList] = await Promise.all([
-          getSidangPeriods().catch(() => []),
-          getYudisiumPeriods().catch(() => []),
-        ]);
-
-        const pickFromPair = (list, key) => {
-          if (!Array.isArray(list) || list.length === 0) return null;
-          const sorted = [...list].filter(Boolean);
-          const openGroup = sorted.find(item => item?.[key]?.isOpen === true);
-          if (openGroup) return openGroup[key] ?? null;
-          const now = new Date();
-          const upcomingGroup = sorted
-            .filter(item => item?.[key] && new Date(item[key].startDate) > now)
-            .sort((a, b) => new Date(a[key].startDate) - new Date(b[key].startDate));
-          if (upcomingGroup.length > 0) return upcomingGroup[0][key];
-          const pastGroup = [...sorted]
-            .filter(item => item?.[key])
-            .sort((a, b) => new Date(b[key].endDate || 0) - new Date(a[key].endDate || 0));
-          return pastGroup.length > 0 ? pastGroup[0][key] : null;
-        };
-
-        setPendaftaranSidang(pickFromPair(sidangList, 'pendaftaran'));
-        setPelaksanaanSidang(pickFromPair(sidangList, 'pelaksanaan'));
-        setPendaftaranYudisium(pickFromPair(yudisiumList, 'pendaftaran'));
-        setPelaksanaanYudisium(pickFromPair(yudisiumList, 'pelaksanaan'));
-      } catch (err) {
-        console.error('Gagal fetch periode:', err);
-      } finally {
-        setLoadingPeriode(false);
-      }
-    };
-    fetchPeriode();
-  }, []);
-
-  const skTanggal = sktaRequest?.createdAt ? formatDateShort(sktaRequest.createdAt) : null;
-  const deadlineSidang = pendaftaranSidang ? formatDateShort(pendaftaranSidang.endDate) : null;
-  const skSudahTerbit = skStatus === STATUS_SK.SUDAH_TERBIT;
-  const isPembaruan = sktaRequest && (sktaRequest.category || '').includes('Perubahan');
-
-  const renderKeteranganSidang = () => {
-    if (loadingDashboard) return <span style={{ color: '#9CA3AF', fontSize: '11px' }}>—</span>;
-    if (!skSudahTerbit) return <span style={{ color: '#9CA3AF', fontSize: '11px' }}>Selesaikan pengajuan SK TA terlebih dahulu.</span>;
-
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-        <span style={{ color: '#4B5563', fontWeight: 500, fontSize: '11px' }}>{getSidangKeteranganText(sidangRegStatus, sidangAssignedPeriode)}</span>
-        {sidangRegStatus === STATUS_SIDANG.PERLU_REVISI && sidangResponse?.message && (
-          <span style={{ color: '#C0182A', fontWeight: 700, fontSize: '10.5px' }}>Catatan: {sidangResponse.message}</span>
-        )}
-      </div>
-    );
-  };
+  const studentMetaItems = [
+    nimDisplay ? `NIM ${nimDisplay}` : null,
+    prodiDisplay,
+    kelasDisplay ? `Kelas ${kelasDisplay}` : null,
+    angkatanDisplay ? `Angkatan ${angkatanDisplay}` : null,
+    dosenWaliDisplay ? `Dosen Wali: ${dosenWaliDisplay}` : null,
+  ].filter(Boolean);
 
   return (
-    <div className="flex bg-[#F4F6FB] min-h-screen">
-      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+    <div className="dash-layout">
       <SidebarMahasiswa isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-      <div id="main-content" className="flex-1 flex flex-col">
+      <div id="main-content" className="dash-main-wrapper">
         <header className="topbar">
-          <button className="topbar-toggle" onClick={() => setSidebarOpen(!sidebarOpen)}>
+          <button
+            type="button"
+            className="topbar-toggle"
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+            aria-label="Toggle menu navigasi"
+          >
             <Menu size={20} />
           </button>
-          <div className="topbar-brand text-white">Beranda</div>
+          <div className="topbar-brand">Beranda</div>
         </header>
 
-        <main className="page-body px-4 py-6 md:px-8 md:py-8" style={{ maxWidth: '1080px', margin: '0 auto', width: '100%' }}>
-
-          <div style={{ background: '#fff', borderRadius: '12px', padding: '24px 30px', border: '1px solid #E9EDF5', boxShadow: '0 2px 10px rgba(0,0,0,0.02)', marginBottom: '24px' }}>
-            <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#111827', marginBottom: '8px', letterSpacing: '-0.02em' }}>
-              Halo {namaDisplay}! <span style={{ display: 'inline-block', transformOrigin: 'bottom right', animation: 'bounce 1s infinite' }}>👋</span>
-            </h2>
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', fontSize: '11.5px', color: '#6B7280', marginBottom: '16px', fontWeight: 600 }}>
-              {nimDisplay && <span style={{ color: '#374151' }}>NIM: {nimDisplay}</span>}
-              {prodiDisplay && <><span style={{ color: '#D1D5DB' }}>•</span><span style={{ color: '#374151' }}>{prodiDisplay}</span></>}
-              {kelasDisplay && <><span style={{ color: '#D1D5DB' }}>•</span><span style={{ color: '#374151' }}>Kelas {kelasDisplay}</span></>}
-              {angkatanDisplay && <><span style={{ color: '#D1D5DB' }}>•</span><span style={{ color: '#374151' }}>Angkatan {angkatanDisplay}</span></>}
-            </div>
-
-            {dosenWaliDisplay && (
-              <p style={{ fontSize: '12px', color: '#6B7280', marginBottom: '16px' }}>
-                Dosen Wali: <span style={{ fontWeight: 600, color: '#1F2937' }}>{dosenWaliDisplay}</span>
-              </p>
-            )}
-
-            <p style={{ fontSize: '12px', color: '#4B5563', lineHeight: 1.6, maxWidth: '900px', margin: 0 }}>
-              Semangat pengerjaan Tugas Akhirnya! Pastikan semua berkas persyaratanmu sudah
-              lengkap dan tervalidasi
-              {deadlineSidang ? (
-                <>
-                  {' '}sebelum <span style={{ fontWeight: 700, color: '#C0182A' }}>{deadlineSidang}</span>
-                </>
-              ) : ''}
-              {' '}agar kamu bisa mengikuti jadwal sidang.
-            </p>
-          </div>
-
-          <div style={{ background: '#fff', borderRadius: '12px', border: '1px solid #E9EDF5', borderLeft: '4px solid #C0182A', boxShadow: '0 2px 10px rgba(0,0,0,0.02)', padding: '24px 30px', marginBottom: '24px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', marginBottom: '24px' }}>
-              <div>
-                <div className="dash-timeline-overline">Timeline Pendaftaran Sidang TA & Yudisium</div>
-                <h3 className="dash-timeline-title">
-                  Periode Aktif: {formatPeriodSubtitle(pendaftaranSidang) || formatPeriodSubtitle(pendaftaranYudisium) || 'Belum Tersedia'}
-                </h3>
-                <p style={{ fontSize: '11.5px', color: '#6B7280', margin: 0 }}>Jadwal penting untuk pelaksanaan sidang semester ini.</p>
+        <main className="page-body dash-container">
+          <section className="dash-card dash-hero-card">
+            <div className="dash-hero-info">
+              <h1 className="dash-hero-title">Halo, {namaDisplay}</h1>
+              <div className="dash-hero-meta">
+                {studentMetaItems.map((item, idx) => (
+                  <React.Fragment key={item}>
+                    {idx > 0 && <span className="dash-meta-sep">·</span>}
+                    <span>{item}</span>
+                  </React.Fragment>
+                ))}
               </div>
-              <div>
-                <span className="dash-timeline-status">
-                  {loadingPeriode ? 'MEMUAT...' : (pendaftaranSidang?.isOpen || pelaksanaanSidang?.isOpen || pendaftaranYudisium?.isOpen || pelaksanaanYudisium?.isOpen ? 'SEDANG BERLANGSUNG' : 'BELUM TERSEDIA')}
+            </div>
+          </section>
+
+          <section className="dash-two-col-grid">
+            <article className="dash-card dash-panel-card">
+              <div className="dash-panel-header">
+                <div className="dash-panel-title-wrap">
+                  <GraduationCap size={18} className="dash-panel-icon" />
+                  <h2 className="dash-panel-title">Pelaksanaan Sidang</h2>
+                </div>
+                <StatusIndicator
+                  variant={dummy.sidang.statusVariant}
+                  label={dummy.sidang.statusLabel}
+                  extraText={countdownText}
+                />
+              </div>
+
+              <div className="dash-panel-body">
+                <div className="dash-schedule-strip">
+                  <div className="dash-schedule-cell">
+                    <span className="dash-field-label">Tanggal Sidang</span>
+                    <span className="dash-field-value">{tanggalSidangFormatted}</span>
+                  </div>
+                  <div className="dash-schedule-cell">
+                    <span className="dash-field-label">Waktu</span>
+                    <span className="dash-field-value">{dummy.sidang.waktu}</span>
+                  </div>
+                  <div className="dash-schedule-cell">
+                    <span className="dash-field-label">Batas Revisi</span>
+                    <span className="dash-field-value">{batasRevisiFormatted}</span>
+                  </div>
+                </div>
+
+                <div className="dash-location-row">
+                  <MapPin size={14} className="dash-location-icon" />
+                  <span>{dummy.sidang.lokasi}</span>
+                </div>
+
+                <div className="dash-divider" />
+
+                <div className="dash-examiner-section">
+                  <div className="dash-sub-heading">Dosen Penguji & Pembimbing</div>
+                  <div className="dash-examiner-grid">
+                    <div className="dash-examiner-item">
+                      <span className="dash-field-label">Pembimbing 1</span>
+                      <span className="dash-field-value-sm">{dummy.sidang.pembimbing1}</span>
+                    </div>
+                    <div className="dash-examiner-item">
+                      <span className="dash-field-label">Pembimbing 2</span>
+                      <span className="dash-field-value-sm">{dummy.sidang.pembimbing2}</span>
+                    </div>
+                    <div className="dash-examiner-item">
+                      <span className="dash-field-label">Penguji 1</span>
+                      <span className="dash-field-value-sm">{dummy.sidang.penguji1}</span>
+                    </div>
+                    <div className="dash-examiner-item">
+                      <span className="dash-field-label">Penguji 2</span>
+                      <span className="dash-field-value-sm">{dummy.sidang.penguji2}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="dash-divider" />
+
+                <div className="dash-checklist-row">
+                  <div className="dash-checklist-items">
+                    <span className="dash-check-badge">
+                      <CheckCircle2 size={14} className="dash-check-icon" />
+                      <span>
+                        Berkas Sidang: <strong>{dummy.sidang.berkasSidang}</strong>
+                      </span>
+                    </span>
+                  </div>
+                  <span className="dash-attendance-note">{dummy.sidang.catatanKehadiran}</span>
+                </div>
+              </div>
+
+              <div className="dash-panel-footer">
+                <span className="dash-footer-meta">
+                  Skema: <strong>{dummy.sidang.skema}</strong>
                 </span>
+                <button
+                  type="button"
+                  className="dash-link-btn"
+                  onClick={() => navigate('/mahasiswa/pendaftaran-sidang')}
+                >
+                  <span>Lihat Detail & Tata Tertib</span>
+                  <ArrowRight size={13} />
+                </button>
               </div>
+            </article>
+
+            <article className="dash-card dash-panel-card">
+              <div className="dash-panel-header">
+                <div className="dash-panel-title-wrap">
+                  <BookOpen size={18} className="dash-panel-icon" />
+                  <h2 className="dash-panel-title">Informasi Tugas Akhir</h2>
+                </div>
+                <StatusIndicator
+                  variant={dummy.tugasAkhir.statusVariant}
+                  label={dummy.tugasAkhir.statusLabel}
+                />
+              </div>
+
+              <div className="dash-panel-body dash-ta-body">
+                <div className="dash-ta-title-block">
+                  <span className="dash-field-label">Judul Tugas Akhir</span>
+                  <h3 className="dash-ta-heading">{dummy.tugasAkhir.judul}</h3>
+                </div>
+
+                <div className="dash-ta-meta-grid">
+                  <div className="dash-ta-meta-item">
+                    <span className="dash-field-label">Pembimbing 1</span>
+                    <span className="dash-field-value-sm">{dummy.tugasAkhir.pembimbing1}</span>
+                  </div>
+                  <div className="dash-ta-meta-item">
+                    <span className="dash-field-label">Pembimbing 2</span>
+                    <span className="dash-field-value-sm">{dummy.tugasAkhir.pembimbing2}</span>
+                  </div>
+                  <div className="dash-ta-meta-item">
+                    <span className="dash-field-label">Nomor & Masa Berlaku SK</span>
+                    <span className="dash-field-value-sm">{dummy.tugasAkhir.nomorSk}</span>
+                    <span className="dash-field-sub">{dummy.tugasAkhir.masaBerlaku}</span>
+                  </div>
+                  <div className="dash-ta-meta-item">
+                    <span className="dash-field-label">Kelompok Keahlian</span>
+                    <span className="dash-field-value-sm">
+                      {dummy.tugasAkhir.kelompokKeahlian}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="dash-panel-footer">
+                <span className="dash-footer-meta">Perubahan judul atau pembimbing?</span>
+                <button
+                  type="button"
+                  className="dash-link-btn"
+                  onClick={() => navigate('/mahasiswa/pembaruan-sk')}
+                >
+                  <span>Pembaruan SK</span>
+                  <ArrowRight size={13} />
+                </button>
+              </div>
+            </article>
+          </section>
+
+          <section className="dash-card dash-timeline-card">
+            <div className="dash-timeline-header">
+              <div>
+                <span className="dash-timeline-overline">Timeline Periode Aktif</span>
+                <h2 className="dash-timeline-title">{dummy.timeline.periodeNama}</h2>
+              </div>
+              <StatusIndicator
+                variant={dummy.timeline.statusVariant}
+                label={dummy.timeline.statusLabel}
+              />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
-              <div style={{ background: '#FAFBFD', borderRadius: '10px', padding: '16px', border: '1px solid #F3F4F6' }}>
-                <p style={{ fontSize: '9px', fontWeight: 800, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '6px' }}>PENDAFTARAN SIDANG</p>
-                {loadingDashboard ? (
-                  <Loader size={14} style={{ animation: 'spin 1s linear infinite', color: '#9CA3AF' }} />
-                ) : (
-                  <p className="dash-timeline-val highlight">
-                    {pendaftaranSidang
-                      ? formatDateRangeCompact(pendaftaranSidang.startDate, pendaftaranSidang.endDate)
-                      : <span className="empty">-</span>}
-                  </p>
-                )}
-              </div>
-
-              <div className="dash-timeline-item">
-                <p className="dash-timeline-label">PELAKSANAAN SIDANG</p>
-                {loadingPeriode ? (
-                  <Loader size={16} style={{ animation: 'spin 1s linear infinite', color: '#9CA3AF' }} />
-                ) : (
-                  <p className="dash-timeline-val">
-                    {pelaksanaanSidang
-                      ? formatDateRangeCompact(pelaksanaanSidang.startDate, pelaksanaanSidang.endDate)
-                      : <span className="empty">-</span>}
-                  </p>
-                )}
-              </div>
-
-              <div className="dash-timeline-item">
-                <p className="dash-timeline-label">PENDAFTARAN YUDISIUM</p>
-                {loadingPeriode ? (
-                  <Loader size={16} style={{ animation: 'spin 1s linear infinite', color: '#9CA3AF' }} />
-                ) : (
-                  <p className="dash-timeline-val">
-                    {pendaftaranYudisium
-                      ? formatDateRangeCompact(pendaftaranYudisium.startDate, pendaftaranYudisium.endDate)
-                      : <span className="empty">-</span>}
-                  </p>
-                )}
-              </div>
-
-              <div className="dash-timeline-item">
-                <p className="dash-timeline-label">PELAKSANAAN YUDISIUM</p>
-                {loadingPeriode ? (
-                  <Loader size={16} style={{ animation: 'spin 1s linear infinite', color: '#9CA3AF' }} />
-                ) : (
-                  <p className="dash-timeline-val">
-                    {pelaksanaanYudisium
-                      ? formatDateRangeCompact(pelaksanaanYudisium.startDate, pelaksanaanYudisium.endDate)
-                      : <span className="empty">-</span>}
-                  </p>
-                )}
-              </div>
+            <div className="dash-timeline-grid">
+              {dummy.timeline.items.map((item) => (
+                <div
+                  key={item.id}
+                  className={`dash-timeline-cell ${item.isActive ? 'is-active' : ''}`}
+                >
+                  <div className="dash-timeline-cell-label">
+                    <TimelineIcon type={item.icon} />
+                    <span>{item.label}</span>
+                  </div>
+                  <div className="dash-timeline-cell-value">{item.value}</div>
+                </div>
+              ))}
             </div>
-          </div>
+          </section>
 
-          <div style={{ marginBottom: '24px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', padding: '0 6px' }}>
-              <h4 style={{ fontSize: '16px', fontWeight: 800, color: '#111827', margin: 0 }}>Detail Progres Registrasi</h4>
-              <span style={{ fontSize: '10px', color: '#9CA3AF', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Terakhir diperbarui: {formatDateShort(new Date())}</span>
+          <section className="dash-card dash-progress-card">
+            <div className="dash-progress-header">
+              <h2 className="dash-progress-title">Detail Progres Registrasi</h2>
+              <span className="dash-progress-period">Periode {dummy.timeline.periodeNama}</span>
             </div>
 
-            <div style={{ background: '#fff', borderRadius: '12px', border: '1px solid #E9EDF5', boxShadow: '0 2px 10px rgba(0,0,0,0.02)', overflow: 'hidden' }}>
-              <div style={{ overflowX: 'auto', width: '100%' }}>
-                <table style={{ width: '100%', minWidth: '700px', borderCollapse: 'collapse', textAlign: 'left' }}>
-                  <thead>
-                    <tr style={{ borderBottom: '2px solid #F3F4F6' }}>
-                      <th style={{ padding: '14px 24px', fontSize: '9px', fontWeight: 800, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.06em', width: '28%' }}>Tahapan</th>
-                      <th style={{ padding: '14px 12px', fontSize: '9px', fontWeight: 800, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.06em', width: '20%' }}>Status</th>
-                      <th style={{ padding: '14px 12px', fontSize: '9px', fontWeight: 800, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.06em', width: '37%' }}>Keterangan / Revisi</th>
-                      <th style={{ padding: '14px 24px', fontSize: '9px', fontWeight: 800, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.06em', width: '15%', textAlign: 'right' }}>Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-
-                    <tr style={{ borderBottom: '1px solid #F3F4F6', transition: 'background 0.2s' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = '#FAFBFD'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
-                      <td style={{ padding: '16px 24px', verticalAlign: 'top' }}>
-                        <div style={{ fontSize: '12px', fontWeight: 800, color: '#111827', marginBottom: '4px' }}>Pengajuan SK TA</div>
-                        <div style={{ fontSize: '10.5px', color: '#6B7280', fontWeight: 500 }}>
-                          {loadingDashboard ? 'Memuat...' : skTanggal ? `Diajukan: ${skTanggal}` : 'Belum diajukan'}
-                        </div>
-                      </td>
-                      <td style={{ padding: '16px 12px', verticalAlign: 'top' }}>
-                        {loadingDashboard ? <Loader size={14} style={{ animation: 'spin 1s linear infinite', color: '#9CA3AF' }} /> : <RowBadge style={skBadgeStyle(skStatus)} />}
-                      </td>
-                      <td style={{ padding: '16px 12px', verticalAlign: 'top' }}>
-                        {loadingDashboard ? <span style={{ color: '#9CA3AF', fontSize: '11px' }}>—</span> : <RowBadge isTextOnly style={{ color: '#4B5563', label: skKeteranganText(skStatus) }} />}
-                      </td>
-                      <td style={{ padding: '16px 24px', verticalAlign: 'top', textAlign: 'right' }}>
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
-                          {loadingDashboard ? (
-                            <span style={{ color: '#9CA3AF', fontSize: '11px' }}>—</span>
-                          ) : skStatus === null ? (
-                            <TextLinkAction onClick={() => navigate('/mahasiswa/pengajuan-sk')}>Mulai Pengajuan</TextLinkAction>
-                          ) : skStatus === STATUS_SK.EXPIRED ? (
-                            <TextLinkAction onClick={() => navigate('/mahasiswa/pengajuan-sk')}>Perpanjang SK</TextLinkAction>
-                          ) : skStatus === STATUS_SK.SUDAH_TERBIT ? (
-                            <>
-                              <TextLinkAction onClick={() => navigate(isPembaruan ? '/mahasiswa/pembaruan-sk' : '/mahasiswa/pengajuan-sk')}>Lihat Detail</TextLinkAction>
-                              {sktaRequest?.sktaDownloadUrl && (
-                                <TextLinkAction onClick={handleUnduhSK}>Unduh SK</TextLinkAction>
-                              )}
-                            </>
-                          ) : (
-                            <TextLinkAction onClick={() => navigate(isPembaruan ? '/mahasiswa/pembaruan-sk' : '/mahasiswa/pengajuan-sk')}>Lihat Detail</TextLinkAction>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-
-                    <tr>
+            <div className="dash-table-wrapper">
+              <table className="dash-progress-table">
+                <thead>
+                  <tr>
+                    <th className="col-tahapan">Tahapan</th>
+                    <th className="col-status">Status</th>
+                    <th className="col-ringkasan">Ringkasan</th>
+                    <th className="col-aksi">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {dummy.progressList.map((row) => (
+                    <tr key={row.id}>
+                      <td className="dash-stage-name">{row.tahapan}</td>
                       <td>
-                        <div className="prog-tahapan-title">Pendaftaran Sidang</div>
-                        <div className="prog-tahapan-sub">
-                          {pendaftaranSidang ? `Daftar s.d. ${formatDateShort(pendaftaranSidang.endDate)}` : 'Belum ada periode'}
-                        </div>
+                        <StatusIndicator
+                          variant={row.statusVariant}
+                          label={row.statusLabel}
+                          iconType={row.iconType}
+                        />
                       </td>
-                      <td style={{ padding: '16px 12px', verticalAlign: 'top' }}>
-                        {loadingDashboard ? (
-                          <Loader size={14} style={{ animation: 'spin 1s linear infinite', color: '#9CA3AF' }} />
-                        ) : !skSudahTerbit ? (
-                          <RowBadge style={LOCKED_BADGE} />
-                        ) : (
-                          <RowBadge style={toRowBadge(SIDANG_STATUS_CONFIG[sidangRegStatus] ?? SIDANG_STATUS_CONFIG[STATUS_SIDANG.BELUM_DAFTAR])} />
-                        )}
-                      </td>
-                      <td style={{ padding: '16px 12px', verticalAlign: 'top' }}>
-                        {renderKeteranganSidang()}
-                      </td>
-                      <td style={{ padding: '16px 24px', verticalAlign: 'top', textAlign: 'right' }}>
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
-                          {loadingDashboard ? (
-                            <span style={{ color: '#9CA3AF', fontSize: '11px' }}>—</span>
-                          ) : !skSudahTerbit ? (
-                            <TextLinkAction disabled>Daftar</TextLinkAction>
-                          ) : sidangRegStatus === STATUS_SIDANG.BELUM_DAFTAR ? (
-                            <TextLinkAction onClick={() => navigate('/mahasiswa/pendaftaran-sidang')}>Daftar</TextLinkAction>
-                          ) : sidangRegStatus === STATUS_SIDANG.PROSES_REGISTRASI ? (
-                            <TextLinkAction onClick={() => navigate('/mahasiswa/pendaftaran-sidang')}>Upload Berkas</TextLinkAction>
-                          ) : sidangRegStatus === STATUS_SIDANG.PERLU_REVISI ? (
-                            <TextLinkAction onClick={() => navigate('/mahasiswa/pendaftaran-sidang')}>Perbaiki Berkas</TextLinkAction>
-                          ) : (
-                            <TextLinkAction onClick={() => navigate('/mahasiswa/pendaftaran-sidang')}>Lihat Detail</TextLinkAction>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-
-                    <tr>
-                      <td>
-                        <div className="prog-tahapan-title">Pendaftaran Yudisium</div>
-                        <div className="prog-tahapan-sub">
-                          {pendaftaranYudisium ? `Daftar s.d. ${formatDateShort(pendaftaranYudisium.endDate)}` : 'Belum ada periode'}
-                        </div>
-                      </td>
-                      <td style={{ padding: '16px 12px', verticalAlign: 'top' }}>
-                        {loadingDashboard ? (
-                          <Loader size={14} style={{ animation: 'spin 1s linear infinite', color: '#9CA3AF' }} />
-                        ) : !skSudahTerbit || ![STATUS_SIDANG.PENDAFTARAN_DITERIMA, STATUS_SIDANG.SIAP_SIDANG].includes(sidangRegStatus) ? (
-                          <RowBadge style={LOCKED_BADGE} />
-                        ) : (
-                          <RowBadge style={{ bg: '#DBEAFE', color: '#1E40AF', label: 'SIAP DAFTAR' }} />
-                        )}
-                      </td>
-                      <td style={{ padding: '16px 12px', verticalAlign: 'top' }}>
-                        {loadingDashboard ? (
-                          <span style={{ color: '#9CA3AF', fontSize: '11px' }}>—</span>
-                        ) : !skSudahTerbit || ![STATUS_SIDANG.PENDAFTARAN_DITERIMA, STATUS_SIDANG.SIAP_SIDANG].includes(sidangRegStatus) ? (
-                          <RowBadge isTextOnly style={{ color: '#9CA3AF', label: 'Selesaikan Pendaftaran Sidang terlebih dahulu.' }} />
-                        ) : (
-                          <RowBadge isTextOnly style={{ color: '#4B5563', label: 'Silakan lengkapi berkas yudisium kamu.' }} />
-                        )}
-                      </td>
+                      <td className="dash-stage-summary">{row.ringkasan}</td>
                       <td className="col-aksi">
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '16px' }}>
-                          {!skSudahTerbit || ![STATUS_SIDANG.PENDAFTARAN_DITERIMA, STATUS_SIDANG.SIAP_SIDANG].includes(sidangRegStatus) || !pendaftaranYudisium?.isOpen ? (
-                            <TextLinkAction disabled>Daftar</TextLinkAction>
-                          ) : (
-                            <TextLinkAction onClick={() => navigate('/mahasiswa/pendaftaran-yudisium')}>Daftar Yudisium</TextLinkAction>
-                          )}
+                        <div className="dash-row-actions">
+                          <button
+                            type="button"
+                            className="dash-link-btn"
+                            onClick={() => navigate(row.aksiPath)}
+                          >
+                            {row.aksiLabel}
+                          </button>
                         </div>
                       </td>
                     </tr>
-
-                  </tbody>
-                </table>
-              </div>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          </div>
-
+          </section>
         </main>
 
-        <footer className="page-footer" style={{ borderTop: '1px solid #E9EDF5', background: '#fff', padding: '12px', marginTop: 'auto' }}>
-          <p style={{ fontSize: '9.5px', color: '#9CA3AF', textAlign: 'center', fontWeight: 600, margin: 0 }}>Telkom University Purwokerto — Divisi Akademik dan Sistem Informasi</p>
+        <footer className="dash-footer">
+          <p>Telkom University Purwokerto — Divisi Akademik dan Sistem Informasi</p>
         </footer>
       </div>
     </div>
