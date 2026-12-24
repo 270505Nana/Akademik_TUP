@@ -13,6 +13,8 @@ export const mapClo = (clo) => {
     id: clo.id,
     name: clo.name,
     description: clo.description,
+    forPembimbing: clo.forPembimbing ?? true,
+    forPenguji: clo.forPenguji ?? true,
     skemaPenilaianProdiId: clo.skemaPenilaianProdiId,
     studyProgramId: clo.skemaPenilaianProdi?.studyProgramId ?? null,
     createdAt: clo.createdAt,

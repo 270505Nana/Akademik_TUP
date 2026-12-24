@@ -49,6 +49,16 @@ const router = express.Router();
  *           type: string
  *         description: Filter CLO by Skema Penilaian Prodi ID
  *       - in: query
+ *         name: forPembimbing
+ *         schema:
+ *           type: boolean
+ *         description: Filter CLO yang dinilai oleh Pembimbing
+ *       - in: query
+ *         name: forPenguji
+ *         schema:
+ *           type: boolean
+ *         description: Filter CLO yang dinilai oleh Penguji
+ *       - in: query
  *         name: sortBy
  *         schema:
  *           type: string
@@ -106,6 +116,12 @@ router.get(
  *                 example: Mampu menerapkan komunikasi secara efektif.
  *               skemaPenilaianProdiId:
  *                 type: string
+ *               forPembimbing:
+ *                 type: boolean
+ *                 default: true
+ *               forPenguji:
+ *                 type: boolean
+ *                 default: true
  *     responses:
  *       201:
  *         description: CLO created successfully (Admin / Ketua KK)
@@ -180,6 +196,10 @@ router.get("/:id", verifyToken, getCloProdiById);
  *                 type: string
  *               description:
  *                 type: string
+ *               forPembimbing:
+ *                 type: boolean
+ *               forPenguji:
+ *                 type: boolean
  *     responses:
  *       200:
  *         description: CLO updated successfully (Admin/Ketua KK) or existing request updated (Ketua Prodi)

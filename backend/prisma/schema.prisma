@@ -612,6 +612,8 @@ model CloProdi {
   deletedAt             DateTime?                                         @map("deleted_at")
   name                  String // Nama CLO: CLO 5.1
   description           String // Deskripsi CLO
+  forPembimbing         Boolean                                           @default(true) @map("for_pembimbing")
+  forPenguji            Boolean                                           @default(true) @map("for_penguji")
   skemaPenilaianProdi   SkemaPenilaianProdi                               @relation(fields: [skemaPenilaianProdiId], references: [id], onDelete: Cascade)
   skemaPenilaianProdiId String                                            @map("skema_penilaian_prodi_id")
   subcloProdi           SubcloProdi[]

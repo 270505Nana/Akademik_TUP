@@ -1,19 +1,38 @@
 import prisma from "../config/prisma.js";
 import { getActiveSkemaPenilaianProdi } from "./skemaPenilaianService.js";
 
+// Helper untuk mengecek apakah CLO berlaku untuk peran penilai tertentu
+const isCloForPeran = (clo, peran) => {
+  if (!peran) return true;
+  if (peran.startsWith("dosenPembimbing")) return clo.forPembimbing !== false;
+  if (peran.startsWith("dosenPenguji")) return clo.forPenguji !== false;
+  return true;
+};
+
 // Helper untuk mengambil master data kurikulum asesmen prodi dari skema penilaian aktif
-const getMasterDataPenilaianProdi = async (studyProgramId, skemaSidang) => {
+const getMasterDataPenilaianProdi = async (
+  studyProgramId,
+  skemaSidang,
+  peran = null,
+) => {
   const activeSkema = await getActiveSkemaPenilaianProdi(
     studyProgramId,
     skemaSidang,
   );
   if (!activeSkema) return [];
 
+  const where = {
+    skemaPenilaianProdiId: activeSkema.id,
+    deletedAt: null,
+  };
+  if (peran?.startsWith("dosenPembimbing")) {
+    where.forPembimbing = true;
+  } else if (peran?.startsWith("dosenPenguji")) {
+    where.forPenguji = true;
+  }
+
   return await prisma.cloProdi.findMany({
-    where: {
-      skemaPenilaianProdiId: activeSkema.id,
-      deletedAt: null,
-    },
+    where,
     include: {
       subcloProdi: {
         where: { deletedAt: null },
@@ -267,7 +286,11 @@ export const getPenilaianBySidangRegistrationId = async ({
 
   const skemaSidang =
     sidangRegistration.skemaSidangFinal || sidangRegistration.skemaSidang;
-  const cloList = await getMasterDataPenilaianProdi(studyProgramId, skemaSidang);
+  const cloList = await getMasterDataPenilaianProdi(
+    studyProgramId,
+    skemaSidang,
+    peran,
+  );
 
   // Cek apakah sidang sudah ditutup
   const revisiTugasAkhir =
@@ -455,7 +478,11 @@ export const savePenilaianTugasAkhir = async ({
   // Ambil master data kurikulum prodi untuk membangun Hierarchical Snapshot
   const skemaSidang =
     sidangRegistration.skemaSidangFinal || sidangRegistration.skemaSidang;
-  const cloList = await getMasterDataPenilaianProdi(studyProgramId, skemaSidang);
+  const cloList = await getMasterDataPenilaianProdi(
+    studyProgramId,
+    skemaSidang,
+    peran,
+  );
   if (!cloList.length) {
     const error = new Error(
       "CLO / Jenis Asesmen belum dikonfigurasi untuk Program Studi ini",
@@ -622,7 +649,11 @@ export const getAllPenilaianBySidangRegistrationId = async ({
   // 2. Ambil master kurikulum CLO prodi mahasiswa
   const skemaSidang =
     sidangRegistration.skemaSidangFinal || sidangRegistration.skemaSidang;
-  const cloList = await getMasterDataPenilaianProdi(studyProgramId, skemaSidang);
+  const cloList = await getMasterDataPenilaianProdi(
+    studyProgramId,
+    skemaSidang,
+    peran,
+  );
 
   const hasMultiplePembimbing = Boolean(
     sidangRegistration.dosenPembimbing1 && sidangRegistration.dosenPembimbing2,
@@ -700,10 +731,15 @@ export const getAllPenilaianBySidangRegistrationId = async ({
         ? Number(existing.bobotPenilai)
         : getBobotDefaultPenilai(p.peran);
 
+    const roleCloList = cloList.filter((clo) => isCloForPeran(clo, p.peran));
     const skorPerClo = cloList.map((clo) => ({
       cloProdiId: clo.id,
       cloName: clo.name,
-      skor: isSubmitted ? hitungSkorCloDosen(existing.nilai, clo.id) : null,
+      applicable: isCloForPeran(clo, p.peran),
+      skor:
+        isSubmitted && isCloForPeran(clo, p.peran)
+          ? hitungSkorCloDosen(existing.nilai, clo.id)
+          : null,
     }));
 
     return {
@@ -713,7 +749,9 @@ export const getAllPenilaianBySidangRegistrationId = async ({
       isSubmitted,
       dosen: formatDosenSimple(p.dosen),
       catatanRevisi: existing?.catatanRevisi || "",
-      nilai: isSubmitted ? existing.nilai : buildPenilaianTemplate(cloList),
+      nilai: isSubmitted
+        ? existing.nilai
+        : buildPenilaianTemplate(roleCloList),
       skorPerClo,
     };
   });

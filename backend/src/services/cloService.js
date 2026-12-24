@@ -9,6 +9,8 @@ export const getCloProdis = async (
     search,
     studyProgramId,
     skemaPenilaianProdiId,
+    forPembimbing,
+    forPenguji,
     sortBy = "name",
     sortOrder = "asc",
     skip,
@@ -69,6 +71,12 @@ export const getCloProdis = async (
   where.skemaPenilaianProdi = skemaWhere;
   if (skemaPenilaianProdiId) {
     where.skemaPenilaianProdiId = skemaPenilaianProdiId;
+  }
+  if (typeof forPembimbing === "boolean") {
+    where.forPembimbing = forPembimbing;
+  }
+  if (typeof forPenguji === "boolean") {
+    where.forPenguji = forPenguji;
   }
 
   const searchTerm = (search || "").trim();
@@ -159,7 +167,13 @@ export const getCloProdiById = async (id, access) => {
  * Membuat data CLO baru atau mengajukan approval change request bila Kaprodi
  */
 export const createCloProdi = async (
-  { name, description, skemaPenilaianProdiId },
+  {
+    name,
+    description,
+    skemaPenilaianProdiId,
+    forPembimbing = true,
+    forPenguji = true,
+  },
   access
 ) => {
   const skemaPenilaian = await prisma.skemaPenilaianProdi.findUnique({
@@ -200,7 +214,13 @@ export const createCloProdi = async (
         action: "CREATE",
         targetId: null,
         title: `Penambahan CLO: ${name}`,
-        payload: { name, description, skemaPenilaianProdiId },
+        payload: {
+          name,
+          description,
+          skemaPenilaianProdiId,
+          forPembimbing,
+          forPenguji,
+        },
         oldData: null,
         status: "PENDING",
         studyProgramId,
@@ -223,7 +243,7 @@ export const createCloProdi = async (
   }
 
   const clo = await prisma.cloProdi.create({
-    data: { name, description, skemaPenilaianProdiId },
+    data: { name, description, skemaPenilaianProdiId, forPembimbing, forPenguji },
     include: {
       skemaPenilaianProdi: {
         include: { studyProgram: true },
@@ -240,7 +260,11 @@ export const createCloProdi = async (
 /**
  * Memperbarui data CLO atau mengajukan approval change request bila Kaprodi
  */
-export const updateCloProdi = async (id, { name, description }, access) => {
+export const updateCloProdi = async (
+  id,
+  { name, description, forPembimbing, forPenguji },
+  access
+) => {
   const existingClo = await prisma.cloProdi.findUnique({
     where: { id },
     include: { skemaPenilaianProdi: true },
@@ -248,6 +272,18 @@ export const updateCloProdi = async (id, { name, description }, access) => {
   if (!existingClo || existingClo.deletedAt) {
     const error = new Error("CLO tidak ditemukan");
     error.statusCode = 404;
+    throw error;
+  }
+
+  const nextForPembimbing =
+    forPembimbing !== undefined ? forPembimbing : existingClo.forPembimbing;
+  const nextForPenguji =
+    forPenguji !== undefined ? forPenguji : existingClo.forPenguji;
+  if (!nextForPembimbing && !nextForPenguji) {
+    const error = new Error(
+      "Minimal salah satu dari forPembimbing atau forPenguji harus true"
+    );
+    error.statusCode = 400;
     throw error;
   }
 
@@ -276,6 +312,8 @@ export const updateCloProdi = async (id, { name, description }, access) => {
           name: name !== undefined ? name : existingClo.name,
           description:
             description !== undefined ? description : existingClo.description,
+          forPembimbing: nextForPembimbing,
+          forPenguji: nextForPenguji,
         };
         const updatedRequest = await prisma.approvalChangeRequest.update({
           where: { id: existingPending.id },
@@ -314,6 +352,8 @@ export const updateCloProdi = async (id, { name, description }, access) => {
       name: name !== undefined ? name : existingClo.name,
       description:
         description !== undefined ? description : existingClo.description,
+      forPembimbing: nextForPembimbing,
+      forPenguji: nextForPenguji,
     };
 
     const changeRequest = await prisma.approvalChangeRequest.create({
@@ -326,6 +366,8 @@ export const updateCloProdi = async (id, { name, description }, access) => {
         oldData: {
           name: existingClo.name,
           description: existingClo.description,
+          forPembimbing: existingClo.forPembimbing,
+          forPenguji: existingClo.forPenguji,
         },
         status: "PENDING",
         studyProgramId: cloStudyProgramId,
@@ -361,6 +403,8 @@ export const updateCloProdi = async (id, { name, description }, access) => {
       name: name !== undefined ? name : existingClo.name,
       description:
         description !== undefined ? description : existingClo.description,
+      forPembimbing: nextForPembimbing,
+      forPenguji: nextForPenguji,
     },
     include: {
       skemaPenilaianProdi: {

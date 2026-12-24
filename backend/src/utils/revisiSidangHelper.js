@@ -177,44 +177,78 @@ export const calculateSkemaPerhitunganNilai = async (sidangRegistration) => {
         .reduce((sum, a) => sum + (Number(a.bobot) || 0), 0)
         .toFixed(2)
     );
-    const { bobotPembimbing, bobotPenguji } = getBobotRaRbClo(clo.id);
+    const forPembimbing = clo.forPembimbing !== false;
+    const forPenguji = clo.forPenguji !== false;
+    const { bobotPembimbing: rawBobotPembimbing, bobotPenguji: rawBobotPenguji } =
+      getBobotRaRbClo(clo.id);
 
-    const scoreP1 = p1 ? hitungSkorCloDosen(p1.nilai, clo.id) : null;
-    const scoreP2 = p2 ? hitungSkorCloDosen(p2.nilai, clo.id) : null;
-    const scoreU1 = u1 ? hitungSkorCloDosen(u1.nilai, clo.id) : null;
-    const scoreU2 = u2 ? hitungSkorCloDosen(u2.nilai, clo.id) : null;
+    let bobotPembimbing = rawBobotPembimbing;
+    let bobotPenguji = rawBobotPenguji;
+    if (forPembimbing && !forPenguji) {
+      bobotPembimbing = 1;
+      bobotPenguji = 0;
+    } else if (!forPembimbing && forPenguji) {
+      bobotPembimbing = 0;
+      bobotPenguji = 1;
+    }
+
+    const scoreP1 =
+      forPembimbing && p1 ? hitungSkorCloDosen(p1.nilai, clo.id) : null;
+    const scoreP2 =
+      forPembimbing && p2 ? hitungSkorCloDosen(p2.nilai, clo.id) : null;
+    const scoreU1 =
+      forPenguji && u1 ? hitungSkorCloDosen(u1.nilai, clo.id) : null;
+    const scoreU2 =
+      forPenguji && u2 ? hitungSkorCloDosen(u2.nilai, clo.id) : null;
 
     let rataRataPembimbing = null;
-    if (p1 && p2) {
-      if (scoreP1 !== null && scoreP2 !== null) {
-        rataRataPembimbing = Number(
-          ((scoreP1 * wP1 + scoreP2 * wP2) / totalWP).toFixed(2)
-        );
+    if (forPembimbing) {
+      if (p1 && p2) {
+        if (scoreP1 !== null && scoreP2 !== null) {
+          rataRataPembimbing = Number(
+            ((scoreP1 * wP1 + scoreP2 * wP2) / totalWP).toFixed(2)
+          );
+        }
+      } else if (p1 && scoreP1 !== null) {
+        rataRataPembimbing = scoreP1;
       }
-    } else if (p1 && scoreP1 !== null) {
-      rataRataPembimbing = scoreP1;
     }
 
     let rataRataPenguji = null;
-    if (u1 && u2) {
-      if (scoreU1 !== null && scoreU2 !== null) {
-        rataRataPenguji = Number(
-          ((scoreU1 * wU1 + scoreU2 * wU2) / totalWU).toFixed(2)
-        );
+    if (forPenguji) {
+      if (u1 && u2) {
+        if (scoreU1 !== null && scoreU2 !== null) {
+          rataRataPenguji = Number(
+            ((scoreU1 * wU1 + scoreU2 * wU2) / totalWU).toFixed(2)
+          );
+        }
+      } else if (u1 && scoreU1 !== null) {
+        rataRataPenguji = scoreU1;
       }
-    } else if (u1 && scoreU1 !== null) {
-      rataRataPenguji = scoreU1;
     }
 
     let nilaiHasilPerhitungan = null;
     let nilaiTertimbang = null;
-    if (rataRataPembimbing !== null && rataRataPenguji !== null) {
+    if (bobotPembimbing > 0 && bobotPenguji > 0) {
+      if (rataRataPembimbing !== null && rataRataPenguji !== null) {
+        nilaiHasilPerhitungan = Number(
+          (
+            rataRataPembimbing * bobotPembimbing +
+            rataRataPenguji * bobotPenguji
+          ).toFixed(2)
+        );
+      }
+    } else if (bobotPembimbing > 0 && rataRataPembimbing !== null) {
       nilaiHasilPerhitungan = Number(
-        (
-          rataRataPembimbing * bobotPembimbing +
-          rataRataPenguji * bobotPenguji
-        ).toFixed(2)
+        (rataRataPembimbing * bobotPembimbing).toFixed(2)
       );
+    } else if (bobotPenguji > 0 && rataRataPenguji !== null) {
+      nilaiHasilPerhitungan = Number(
+        (rataRataPenguji * bobotPenguji).toFixed(2)
+      );
+    }
+
+    if (nilaiHasilPerhitungan !== null) {
       nilaiTertimbang = Number((nilaiHasilPerhitungan * bobotClo).toFixed(2));
     }
 
