@@ -17,6 +17,7 @@ import MahasiswaBimbingan from "./pages/dosen/MahasiswaBimbingan";
 import RegistrasiTATUP from "./pages/dosen/RegistrasiTATUP";
 import PenjadwalanSidang from "./pages/dosen/PenjadwalanSidang";
 import KelolaCLO from "./pages/dosen/KelolaCLO";
+import KelolaAdminProdiKaprodi from "./pages/dosen/kelolaadminprodikaprodi";
 import PengajuanSK from "./pages/mahasiswa/pengajuanSK";
 import PembaruanSK from "./pages/mahasiswa/pembaruanSK";
 import RevisiSidang from "./pages/mahasiswa/revisisidang";
@@ -39,13 +40,6 @@ import PenjadwalanSidangAdmin from "./pages/admin/penjadwalansidang";
 import KelolaPusatInformasi from "./pages/admin/PusatInformasi";
 import KelolaAdminProdi from './pages/admin/KelolaAdminProdi';
 import DashboardAdminProdi from "./pages/dosen/dashboardadminprodi";
-
-const Placeholder = ({ title }) => (
-  <div style={{ padding: '2rem', textAlign: 'center' }}>
-    <h2>{title} Page</h2>
-    <p>This is a placeholder for the {title} feature.</p>
-  </div>
-);
 
 const App = () => {
   return (
@@ -132,7 +126,7 @@ const App = () => {
               </ProtectedRoute>
             }
           />
-          
+
           <Route
             path="/akademik/verifikasi-yudisium"
             element={
@@ -151,8 +145,6 @@ const App = () => {
             }
           />
 
-
-
           <Route
             path="/dosen/dashboard"
             element={
@@ -167,6 +159,15 @@ const App = () => {
             element={
               <ProtectedRoute allowedRoles={["DOSEN"]}>
                 <KelolaCLO />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/dosen/kelola-admin-prodi"
+            element={
+              <ProtectedRoute allowedRoles={["DOSEN"]}>
+                <KelolaAdminProdiKaprodi />
               </ProtectedRoute>
             }
           />
@@ -339,7 +340,7 @@ const App = () => {
           <Route
             path="/forbidden"
             element={
-              <div style={{ textAlign: "center", padding: "4rem" }}>
+              <div className="forbidden-page">
                 <h2>403 — Akses Ditolak</h2>
                 <p>Kamu tidak memiliki izin untuk mengakses halaman ini.</p>
               </div>

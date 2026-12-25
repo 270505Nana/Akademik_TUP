@@ -9,6 +9,7 @@ import {
   LogOut,
   FileText,
   UtensilsCrossed,
+  UserCog,
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
@@ -16,16 +17,16 @@ import { useAuth } from '../../context/AuthContext';
 import './sidebar.css';
 
 const SidebarDosen = ({ isOpen, onClose }) => {
-  const location  = useLocation();
-  const navigate  = useNavigate();
+  const location = useLocation();
+  const navigate = useNavigate();
   const { user, profile, logout } = useAuth();
 
-  const userRole     = String(user?.role || profile?.role || '').toUpperCase();
+  const userRole = String(user?.role || profile?.role || '').toUpperCase();
   const isAdminProdi = userRole === 'ADMIN_PRODI' || userRole === 'ADMIN PRODI';
 
-  const namaDisplay  = profile?.name || user?.name || user?.username || (isAdminProdi ? 'Admin Prodi' : 'Dosen');
-  const avatarChar   = (namaDisplay.trim().charAt(0) || (isAdminProdi ? 'A' : 'D')).toUpperCase();
-  const fotoProfil   = profile?.avatarUrl || profile?.avatar || profile?.foto || null;
+  const namaDisplay = profile?.name || user?.name || user?.username || (isAdminProdi ? 'Admin Prodi' : 'Dosen');
+  const avatarChar = (namaDisplay.trim().charAt(0) || (isAdminProdi ? 'A' : 'D')).toUpperCase();
+  const fotoProfil = profile?.avatarUrl || profile?.avatar || profile?.foto || null;
 
   const isKetuaKK = profile?.isKetuaKK ?? false;
   const isKaprodi = profile?.isKetuaProdi ?? false;
@@ -36,15 +37,19 @@ const SidebarDosen = ({ isOpen, onClose }) => {
   else if (isKaprodi) roleDisplay = 'Kaprodi';
   else if (isKetuaKK) roleDisplay = 'Ketua KK';
 
-  const [expandedMenus, setExpandedMenus]         = useState({});
+  const [expandedMenus, setExpandedMenus] = useState({});
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
-  const handleLogout  = () => setShowLogoutConfirm(true);
-  const confirmLogout = () => { setShowLogoutConfirm(false); logout(); navigate('/login', { replace: true }); };
-  const cancelLogout  = () => setShowLogoutConfirm(false);
+  const handleLogout = () => setShowLogoutConfirm(true);
+  const confirmLogout = () => {
+    setShowLogoutConfirm(false);
+    logout();
+    navigate('/login', { replace: true });
+  };
+  const cancelLogout = () => setShowLogoutConfirm(false);
 
   const toggleMenu = (label) => {
-    setExpandedMenus(prev => ({ ...prev, [label]: !prev[label] }));
+    setExpandedMenus((prev) => ({ ...prev, [label]: !prev[label] }));
   };
 
   let menuSidebar = [];
@@ -79,13 +84,16 @@ const SidebarDosen = ({ isOpen, onClose }) => {
         label: isKaprodi ? 'Manajemen Prodi' : 'Manajemen Kurikulum',
         items: [
           { label: 'Kelola CLO', icon: <FileText className="nav-icon" />, path: '/dosen/kelola-clo' },
+          ...(isKaprodi ? [
+            { label: 'Kelola Admin Prodi', icon: <UserCog className="nav-icon" />, path: '/dosen/kelola-admin-prodi' },
+          ] : []),
         ],
       }] : []),
       {
         label: 'Tugas Akhir',
         items: [
           { label: 'Registrasi Tugas Akhir TUP', icon: <FilePlus2 className="nav-icon" />, path: '/dosen/registrasi-ta-tup' },
-          { label: 'Mahasiswa Bimbingan',         icon: <Users className="nav-icon" />,    path: '/dosen/mahasiswa-bimbingan' },
+          { label: 'Mahasiswa Bimbingan', icon: <Users className="nav-icon" />, path: '/dosen/mahasiswa-bimbingan' },
         ],
       },
       {
@@ -143,7 +151,7 @@ const SidebarDosen = ({ isOpen, onClose }) => {
                 <div className="nav-item-group" key={iIdx}>
                   {item.subItems ? (
                     <div
-                      className={`nav-link-main ${item.subItems.some(sub => location.pathname === sub.path) ? 'active' : ''}`}
+                      className={`nav-link-main ${item.subItems.some((sub) => location.pathname === sub.path) ? 'active' : ''}`}
                       onClick={() => toggleMenu(item.label)}
                     >
                       {item.icon}
