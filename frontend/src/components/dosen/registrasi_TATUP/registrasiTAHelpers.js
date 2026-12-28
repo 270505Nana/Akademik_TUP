@@ -1,17 +1,15 @@
-
-
 export const STATUS_CONFIG = {
-  'Draft': { label: 'Draft', bg: '#F3F4F6', color: '#374151', border: '#E5E7EB' },
-  'Menunggu Verifikasi': { label: 'Menunggu Verifikasi', bg: '#FEF9C3', color: '#854D0E', border: '#FEF08A' },
-
-  'Dalam Proses': { label: 'Dalam Proses', bg: '#DBEAFE', color: '#1E40AF', border: '#BFDBFE' },
-  'Perlu Revisi': { label: 'Perlu Revisi', bg: '#FEE2E2', color: '#991B1B', border: '#FECACA' },
-  'Revisi Diajukan': { label: 'Revisi Diajukan', bg: '#EDE9FE', color: '#5B21B6', border: '#DDD6FE' },
-  'Pendaftaran Diterima': { label: 'Pendaftaran Diterima', bg: '#DCFCE7', color: '#15803D', border: '#BBF7D0' },
-  'Siap Sidang': { label: 'Siap Sidang', bg: '#DCFCE7', color: '#15803D', border: '#BBF7D0' },
-
+  Draft: { label: 'Draft', variant: 'draft', bg: '#F3F4F6', color: '#374151', border: '#E5E7EB' },
+  'Menunggu Verifikasi': { label: 'Menunggu Verifikasi', variant: 'waiting', bg: '#FEF9C3', color: '#854D0E', border: '#FEF08A' },
+  'Dalam Proses': { label: 'Dalam Proses', variant: 'process', bg: '#DBEAFE', color: '#1E40AF', border: '#BFDBFE' },
+  'Perlu Revisi': { label: 'Perlu Revisi', variant: 'revision', bg: '#FEE2E2', color: '#991B1B', border: '#FECACA' },
+  'Revisi Diajukan': { label: 'Revisi Diajukan', variant: 'submitted', bg: '#EDE9FE', color: '#5B21B6', border: '#DDD6FE' },
+  'Pendaftaran Diterima': { label: 'Pendaftaran Diterima', variant: 'accepted', bg: '#DCFCE7', color: '#15803D', border: '#BBF7D0' },
+  'Siap Sidang': { label: 'Siap Sidang', variant: 'accepted', bg: '#DCFCE7', color: '#15803D', border: '#BBF7D0' },
 };
+
 const FALLBACK_STATUS_STYLE = {
+  variant: 'default',
   bg: '#F1F5F9',
   color: '#475569',
   border: '#E2E8F0',
@@ -22,6 +20,7 @@ const normalizeStatusKey = (value) =>
     .trim()
     .toLowerCase()
     .replace(/[_\-\s]+/g, ' ');
+
 const STATUS_LOOKUP = Object.fromEntries(
   Object.entries(STATUS_CONFIG).map(([key, cfg]) => [normalizeStatusKey(key), cfg]),
 );
@@ -39,13 +38,11 @@ export const isEmptyDraft = (item) => {
   return isJudulEmpty && isPeriodEmpty;
 };
 
-
 export const getStatusLabel = (item) => {
   if (item?.isDraft) return 'Draft';
   const beStatus = String(item?.status ?? '').trim();
   return beStatus || 'Menunggu Verifikasi';
 };
-
 
 export const buildStatusOptions = (registrations = []) => {
   const leading = ['Draft', 'Menunggu Verifikasi'];
@@ -64,12 +61,10 @@ export const buildStatusOptions = (registrations = []) => {
   ];
 };
 
-
 const NICE_STEPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000];
 
 export const buildNiceScale = (maxValue) => {
   const effectiveMax = Math.max(Number(maxValue) || 0, 4);
-
   const step = NICE_STEPS.find((s) => Math.ceil(effectiveMax / s) <= 5) || 100000;
   const niceMax = Math.max(Math.ceil(effectiveMax / step) * step, 4);
 
@@ -78,7 +73,6 @@ export const buildNiceScale = (maxValue) => {
 
   return { niceMax, ticks };
 };
-
 
 export const buildPageNumbers = (currentPage, totalPages) => {
   const total = Math.max(1, Number(totalPages) || 1);
@@ -98,7 +92,6 @@ export const buildPageNumbers = (currentPage, totalPages) => {
   return result;
 };
 
-
 export const deriveAngkatan = (mahasiswa, createdAt) => {
   if (mahasiswa?.tahunAngkatan) return String(mahasiswa.tahunAngkatan);
 
@@ -111,7 +104,6 @@ export const deriveAngkatan = (mahasiswa, createdAt) => {
   if (createdAt) return String(new Date(createdAt).getFullYear());
   return '-';
 };
-
 
 export const normalizeRegistration = (item, facultyMap = new Map()) => {
   if (!item) return null;
@@ -140,7 +132,6 @@ export const normalizeRegistration = (item, facultyMap = new Map()) => {
   };
 };
 
-
 export const buildFacultyChartData = (registrations, faculties) => {
   if (!faculties || faculties.length === 0) return [];
 
@@ -157,7 +148,6 @@ export const buildFacultyChartData = (registrations, faculties) => {
     count: countByFaculty[fac.id] || 0,
   }));
 };
-
 
 const escapeCsvValue = (val) => {
   if (val === null || val === undefined) return '';
