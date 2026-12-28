@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ClipboardList, Save, Edit3, LayoutPanelLeft, X, RefreshCw, Calendar, Clock, AlertTriangle, Eye, Plus, Search } from 'lucide-react';
+import { ClipboardList, Save, Edit3, LayoutPanelLeft, X, RefreshCw, Calendar, Clock, AlertTriangle, Eye, Plus, Search, Download, Loader2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import AdminPageLayout from '../../components/admin/layout/AdminPageLayout';
 import CustomAlert from '../../components/common/CustomAlert';
-import { getYudisiumPeriods, createYudisiumPeriod, updateYudisiumPeriod } from '../../service/api';
+import { getYudisiumPeriods, createYudisiumPeriod, updateYudisiumPeriod, exportYudisiumRegistrations } from '../../service/api';
 import '../../style/css/admin/aturperiode.css';
 
 const toArray = (raw) => {
@@ -106,6 +106,7 @@ const AturPeriodeYudisium = () => {
   const [periods, setPeriods] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [exportingGroupId, setExportingGroupId] = useState(null);
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -361,6 +362,35 @@ const AturPeriodeYudisium = () => {
     );
   };
 
+  const handleExportGroup = async (group, canExport) => {
+    if (!canExport) {
+      showAlert('error', 'Export Ditolak', 'Export hanya tersedia untuk periode yang sedang berjalan atau sudah selesai.');
+      return;
+    }
+
+    const yudisiumPeriodId = group?.yudisium?.id;
+    setExportingGroupId(group.id);
+    try {
+      const { blob, filename } = await exportYudisiumRegistrations(
+        yudisiumPeriodId ? { yudisiumPeriodId } : {}
+      );
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename || `Export_Yudisium_${group.period || 'Periode'}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+
+      showAlert('success', 'Export Berhasil', `Data yudisium "${getDisplayPeriodName(group)}" berhasil diunduh.`);
+    } catch (err) {
+      showAlert('error', 'Export Gagal', err?.message || err?.response?.data?.message || 'Gagal mengekspor data yudisium.');
+    } finally {
+      setExportingGroupId(null);
+    }
+  };
+
   const handleUpdateGroup = async (e) => {
     e.preventDefault();
 
@@ -521,6 +551,8 @@ const AturPeriodeYudisium = () => {
                   <tbody>
                     {filteredGroups.map((group) => {
                       const { isActive, isDone } = checkGroupStatus(group);
+                      const canExport = isActive || isDone;
+                      const isExporting = exportingGroupId === group.id;
                       const pStat = group.pendaftaran ? getStatus(group.pendaftaran.startDate, group.pendaftaran.endDate, group.pendaftaran.isOpen) : null;
                       const yStat = group.yudisium ? getStatus(group.yudisium.startDate, group.yudisium.endDate, group.yudisium.isOpen) : null;
 
@@ -563,6 +595,18 @@ const AturPeriodeYudisium = () => {
                             <div className="aps-action-btns">
                               <button title="Lihat Detail Mahasiswa" onClick={() => handleViewDetail(group)}><Eye size={16} /></button>
                               <button title="Edit Periode" onClick={() => openEditModal(group)}><Edit3 size={16} /></button>
+                              <button
+                                className="aps-btn-export"
+                                disabled={!canExport || isExporting}
+                                title={
+                                  canExport
+                                    ? 'Export Data Yudisium'
+                                    : 'Export hanya tersedia untuk periode yang sedang berjalan atau sudah selesai'
+                                }
+                                onClick={() => handleExportGroup(group, canExport)}
+                              >
+                                {isExporting ? <Loader2 size={16} className="aps-spin" /> : <Download size={16} />}
+                              </button>
                             </div>
                           </td>
                         </tr>

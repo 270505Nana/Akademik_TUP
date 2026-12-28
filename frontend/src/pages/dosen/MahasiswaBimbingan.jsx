@@ -1,19 +1,25 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  Menu, Search, Download,
-  FileText, ChevronLeft, ChevronRight,
-  X, AlertCircle, Loader,
+  Menu,
+  Search,
+  Download,
+  ChevronLeft,
+  ChevronRight,
+  AlertCircle,
+  Loader,
+  X,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { AnimatePresence } from 'motion/react';
 import SidebarDosen from '../../components/sidebar/SidebarDosen';
 import SKTAModal from '../../components/dosen/mahasiswabimbingan/SKTAModal';
 import { STATUS_CONFIG } from '../../components/dosen/mahasiswabimbingan/StatusConfig';
 import FooterDosen from '../../components/common/FooterDosen';
-import api, { getStudyPrograms, getMahasiswaBimbingan } from '../../service/api';
-import { generateDokumenValidasiBlob } from '../../components/admin/permohonanSK/Dokumenvalidasipdf';
-import '../dashboard.css';
-import Telulogo from '../../assets/logo-telkom.png';
+import { getStudyPrograms, getMahasiswaBimbingan } from '../../service/api';
 import '../../components/dosen/mahasiswabimbingan/mahasiswabimbingan.css';
+
+const DEFAULT_SORT_BY = 'newest';
+const PAGE_LIMIT = 10;
+const MOBILE_MEDIA_QUERY = '(max-width: 991.98px)';
 
 const STEP_DEFINITIONS = [
   { label: 'SKTA', field: 'statusSk', emptyValue: 'SK Belum Terbit' },
@@ -21,8 +27,11 @@ const STEP_DEFINITIONS = [
   { label: 'Yudisium', field: 'statusYudisium', emptyValue: 'Belum Daftar' },
 ];
 
+const getIsMobileViewport = () =>
+  typeof window !== 'undefined' ? window.matchMedia(MOBILE_MEDIA_QUERY).matches : false;
+
 const getCurrentStatus = (item) => {
-  for (let i = STEP_DEFINITIONS.length - 1; i >= 0; i--) {
+  for (let i = STEP_DEFINITIONS.length - 1; i >= 0; i -= 1) {
     const step = STEP_DEFINITIONS[i];
     const value = item[step.field];
     if (value && value !== step.emptyValue) {
@@ -40,20 +49,24 @@ const getInitials = (name = '') => {
   return (parts[0][0] + parts[1][0]).toUpperCase();
 };
 
+const escapeCsvValue = (val) => {
+  if (val === null || val === undefined) return '';
+  const str = String(val);
+  return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+};
 
-// --- Komponen Utama: Mahasiswa Bimbingan ---
 const MahasiswaBimbingan = () => {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(getIsMobileViewport);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [isDesktopSidebarHidden, setIsDesktopSidebarHidden] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedProdi, setSelectedProdi] = useState('');
-  const [sortBy, setSortBy] = useState('newest');
   const [currentPage, setCurrentPage] = useState(1);
-  const [limit, setLimit] = useState(10);
   const [students, setStudents] = useState([]);
   const [paginationMeta, setPaginationMeta] = useState({
     page: 1,
-    limit: 10,
+    limit: PAGE_LIMIT,
     total: 0,
     totalPages: 1,
   });
@@ -64,48 +77,91 @@ const MahasiswaBimbingan = () => {
   const [prodiFetchError, setProdiFetchError] = useState(false);
   const [isLoadingProdi, setIsLoadingProdi] = useState(true);
   const [skModalStudent, setSkModalStudent] = useState(null);
+  const [feedback, setFeedback] = useState(null);
 
+  const mountedRef = useRef(true);
+  const prodiReqIdRef = useRef(0);
+  const studentReqIdRef = useRef(0);
 
   useEffect(() => {
-    let isMounted = true;
-    setIsLoadingProdi(true);
-    setProdiFetchError(false);
-
-    getStudyPrograms()
-      .then((data) => {
-        if (!isMounted) return;
-        const prodiList = Array.isArray(data) ? data : data?.data || [];
-        setStudyPrograms(prodiList);
-        setProdiFetchError(false);
-      })
-      .catch((err) => {
-        if (!isMounted) return;
-        console.error('Gagal mengambil daftar program studi:', err);
-        setStudyPrograms([]);
-        setProdiFetchError(true);
-      })
-      .finally(() => {
-        if (isMounted) setIsLoadingProdi(false);
-      });
-
+    mountedRef.current = true;
     return () => {
-      isMounted = false;
+      mountedRef.current = false;
     };
   }, []);
 
   useEffect(() => {
+    const mediaQuery = window.matchMedia(MOBILE_MEDIA_QUERY);
+    const handleViewportChange = (event) => {
+      setIsMobile(event.matches);
+      if (!event.matches) {
+        setIsMobileSidebarOpen(false);
+      }
+    };
+    mediaQuery.addEventListener('change', handleViewportChange);
+    return () => mediaQuery.removeEventListener('change', handleViewportChange);
+  }, []);
+
+  useEffect(() => {
+    if (!skModalStudent && !(isMobile && isMobileSidebarOpen)) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key !== 'Escape') return;
+      if (skModalStudent) {
+        setSkModalStudent(null);
+      } else if (isMobile && isMobileSidebarOpen) {
+        setIsMobileSidebarOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [skModalStudent, isMobile, isMobileSidebarOpen]);
+
+  const handleToggleSidebar = () => {
+    if (isMobile) {
+      setIsMobileSidebarOpen((prev) => !prev);
+    } else {
+      setIsDesktopSidebarHidden((prev) => !prev);
+    }
+  };
+
+  const fetchStudyPrograms = useCallback(async () => {
+    const reqId = ++prodiReqIdRef.current;
+    setIsLoadingProdi(true);
+    setProdiFetchError(false);
+
+    try {
+      const data = await getStudyPrograms();
+      if (!mountedRef.current || reqId !== prodiReqIdRef.current) return;
+      const prodiList = Array.isArray(data) ? data : data?.data || [];
+      setStudyPrograms(prodiList);
+      setProdiFetchError(false);
+    } catch {
+      if (!mountedRef.current || reqId !== prodiReqIdRef.current) return;
+      setStudyPrograms([]);
+      setProdiFetchError(true);
+    } finally {
+      if (mountedRef.current && reqId === prodiReqIdRef.current) {
+        setIsLoadingProdi(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchStudyPrograms();
+  }, [fetchStudyPrograms]);
+
+  useEffect(() => {
+    if (searchQuery === debouncedSearch) return undefined;
     const handler = setTimeout(() => {
       setDebouncedSearch(searchQuery);
+      setCurrentPage(1);
     }, 300);
 
     return () => clearTimeout(handler);
-  }, [searchQuery]);
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [debouncedSearch, selectedProdi, sortBy]);
+  }, [searchQuery, debouncedSearch]);
 
   const fetchMahasiswaBimbingan = useCallback(async () => {
+    const reqId = ++studentReqIdRef.current;
     setIsLoadingStudents(true);
     setStudentsError(null);
 
@@ -113,10 +169,12 @@ const MahasiswaBimbingan = () => {
       const response = await getMahasiswaBimbingan({
         search: debouncedSearch,
         studyProgramId: selectedProdi,
-        sortBy,
+        sortBy: DEFAULT_SORT_BY,
         page: currentPage,
-        limit,
+        limit: PAGE_LIMIT,
       });
+
+      if (!mountedRef.current || reqId !== studentReqIdRef.current) return;
 
       const dataList = Array.isArray(response?.data) ? response.data : [];
       setStudents(dataList);
@@ -126,72 +184,75 @@ const MahasiswaBimbingan = () => {
       } else {
         setPaginationMeta({
           page: currentPage,
-          limit,
+          limit: PAGE_LIMIT,
           total: dataList.length,
-          totalPages: Math.max(1, Math.ceil(dataList.length / limit)),
+          totalPages: Math.max(1, Math.ceil(dataList.length / PAGE_LIMIT)),
         });
       }
     } catch (err) {
-      console.error('Gagal memuat data mahasiswa bimbingan:', err);
+      if (!mountedRef.current || reqId !== studentReqIdRef.current) return;
       setStudents([]);
       setStudentsError(
-        err.response?.data?.message || 'Gagal memuat data mahasiswa bimbingan. Silakan coba lagi.'
+        err.response?.data?.message || 'Gagal memuat data mahasiswa bimbingan. Silakan coba lagi.',
       );
     } finally {
-      setIsLoadingStudents(false);
+      if (mountedRef.current && reqId === studentReqIdRef.current) {
+        setIsLoadingStudents(false);
+      }
     }
-  }, [debouncedSearch, selectedProdi, sortBy, currentPage, limit]);
+  }, [debouncedSearch, selectedProdi, currentPage]);
 
   useEffect(() => {
     fetchMahasiswaBimbingan();
   }, [fetchMahasiswaBimbingan]);
 
-  // --- Handler reset filter & export data CSV ---
-  const handleResetFilter = () => {
-    setSearchQuery('');
-    setDebouncedSearch('');
-    setSelectedProdi('');
-    setSortBy('newest');
+  const handleProdiChange = (e) => {
+    setSelectedProdi(e.target.value);
     setCurrentPage(1);
   };
 
   const handleExportData = async () => {
     setIsExporting(true);
+    setFeedback(null);
+
     try {
       const response = await getMahasiswaBimbingan({
         search: debouncedSearch,
         studyProgramId: selectedProdi,
-        sortBy,
+        sortBy: DEFAULT_SORT_BY,
         limit: 'all',
       });
 
       const allData = Array.isArray(response?.data) ? response.data : students;
 
       if (allData.length === 0) {
-        alert('Tidak ada data mahasiswa bimbingan untuk diunduh.');
+        setFeedback({
+          type: 'warning',
+          message: 'Tidak ada data mahasiswa bimbingan untuk diunduh.',
+        });
         return;
       }
 
       const headers = ['No', 'NIM', 'Nama Mahasiswa', 'Program Studi', 'Judul Tugas Akhir', 'Status SK'];
       const rows = allData.map((item, idx) => {
         const mhs = item.mahasiswa || {};
-        const title = (item.judulTugasAkhirIndonesia || item.judulTugasAkhirInggris || '-').replace(/"/g, '""');
-        const name = (mhs.name || '-').replace(/"/g, '""');
-        const prodi = (mhs.studyProgram?.name || '-').replace(/"/g, '""');
         return [
           idx + 1,
-          `"${mhs.nim || '-'}"`,
-          `"${name}"`,
-          `"${prodi}"`,
-          `"${title}"`,
-          `"${item.status || 'SK Belum Terbit'}"`,
-        ];
+          mhs.nim || '-',
+          mhs.name || '-',
+          mhs.studyProgram?.name || '-',
+          item.judulTugasAkhirIndonesia || item.judulTugasAkhirInggris || '-',
+          item.status || 'SK Belum Terbit',
+        ]
+          .map(escapeCsvValue)
+          .join(',');
       });
 
-      const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-      const encodedUri = encodeURI(csvContent);
+      const csvContent = [headers.join(','), ...rows].join('\n');
+      const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
-      link.setAttribute('href', encodedUri);
+      link.href = url;
 
       let dosenName = 'Dosen';
       try {
@@ -202,35 +263,40 @@ const MahasiswaBimbingan = () => {
       }
 
       const dateStr = new Date().toISOString().slice(0, 10);
-      link.setAttribute('download', `Mahasiswa_Bimbingan_${dosenName}_${dateStr}.csv`);
+      link.download = `Mahasiswa_Bimbingan_${dosenName}_${dateStr}.csv`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-    } catch (err) {
-      console.error('Gagal mengekspor data mahasiswa bimbingan:', err);
-      alert('Gagal mengunduh data mahasiswa bimbingan. Silakan coba lagi.');
+      URL.revokeObjectURL(url);
+    } catch {
+      if (mountedRef.current) {
+        setFeedback({
+          type: 'error',
+          message: 'Gagal mengunduh data mahasiswa bimbingan. Silakan coba lagi.',
+        });
+      }
     } finally {
-      setIsExporting(false);
+      if (mountedRef.current) setIsExporting(false);
     }
   };
 
-  const numericLimit = typeof limit === 'number' ? limit : parseInt(limit, 10) || 10;
+  const numericLimit = Number(paginationMeta.limit) || PAGE_LIMIT;
   const startIndex = paginationMeta.total > 0 ? (paginationMeta.page - 1) * numericLimit + 1 : 0;
   const endIndex = Math.min(paginationMeta.page * numericLimit, paginationMeta.total);
 
   const getPageNumbers = () => {
-    const totalPages = paginationMeta.totalPages;
+    const totalPages = Math.max(1, Number(paginationMeta.totalPages) || 1);
     if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
 
     const pages = [];
     if (currentPage <= 4) {
-      for (let i = 1; i <= 5; i++) pages.push(i);
+      for (let i = 1; i <= 5; i += 1) pages.push(i);
       pages.push('...');
       pages.push(totalPages);
     } else if (currentPage >= totalPages - 3) {
       pages.push(1);
       pages.push('...');
-      for (let i = totalPages - 4; i <= totalPages; i++) pages.push(i);
+      for (let i = totalPages - 4; i <= totalPages; i += 1) pages.push(i);
     } else {
       pages.push(1);
       pages.push('...');
@@ -243,267 +309,309 @@ const MahasiswaBimbingan = () => {
     return pages;
   };
 
-  return (
-    <>
-      <SidebarDosen isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+  const isSidebarExpanded = isMobile ? isMobileSidebarOpen : !isDesktopSidebarHidden;
 
-      <div id="main-content">
-        {/* Topbar Dosen */}
-        <header className="topbar topbar-dosen">
+  return (
+    <div
+      className={`mb-layout ${
+        !isMobile && isDesktopSidebarHidden ? 'mb-sidebar-hidden' : ''
+      }`}
+    >
+      <SidebarDosen
+        isOpen={isMobile ? isMobileSidebarOpen : false}
+        onClose={() => setIsMobileSidebarOpen(false)}
+      />
+
+      <div className="mb-main">
+        <header className="mb-topbar">
           <button
             type="button"
-            className="topbar-toggle topbar-toggle-dosen"
-            onClick={() => setSidebarOpen(true)}
-            aria-label="Toggle Sidebar"
+            className="mb-burger-btn"
+            onClick={handleToggleSidebar}
+            aria-label={isSidebarExpanded ? 'Sembunyikan menu navigasi' : 'Tampilkan menu navigasi'}
+            aria-expanded={isSidebarExpanded}
           >
-            <Menu size={20} />
+            <Menu size={18} strokeWidth={2.4} />
           </button>
-          <div className="topbar-brand topbar-brand-dosen">Mahasiswa Bimbingan</div>
+          <h1 className="mb-topbar-title">Mahasiswa Bimbingan</h1>
         </header>
 
-        <main className="page-body">
-          <div className="mb-page-header">
-            <div className="mb-page-header-text">
-              <h1 className="mb-page-title">
-                Progres Mahasiswa Bimbingan
-              </h1>
-              <p className="mb-page-desc">
-                Pantau pendaftaran tugas akhir mahasiswa bimbingan, status SK TA, dan kelengkapan berkas.
-              </p>
-            </div>
-
-            <div className="mb-page-header-actions">
-
-              <button
-                type="button"
-                onClick={handleExportData}
-                disabled={isExporting}
-                className="mb-btn-export"
-              >
-                <Download size={15} />
-                {isExporting ? 'Mengunduh...' : 'Unduh Data'}
-              </button>
-            </div>
-          </div>
-
-          {/* Render: Filter & Pencarian */}
-          <div className="mb-filter-container">
-            <div className="mb-filter-search-wrap">
-              <Search size={16} className="mb-filter-search-icon" />
-              <input
-                type="text"
-                placeholder="Cari nama atau NIM mahasiswa..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="mb-filter-search-input"
-              />
-            </div>
-
-            {/* Select Program Studi */}
-            <div className="mb-filter-select-wrap">
-              <select
-                value={selectedProdi}
-                onChange={(e) => setSelectedProdi(e.target.value)}
-                disabled={isLoadingProdi || prodiFetchError}
-                className={`mb-filter-select ${prodiFetchError ? 'has-error' : ''}`}
-              >
-                {isLoadingProdi ? (<option value="">Prodi </option>) :
-                  prodiFetchError ? (<option value="">Gagal memuat program studi</option>) :
-                    (
-                      <>
-                        <option value="">Semua Prodi</option>
-                        {studyPrograms.map((prodi) => (
-                          <option key={prodi.id} value={prodi.id}>
-                            {prodi.name}
-                          </option>
-                        ))}
-                      </>
-                    )}
-              </select>
-
-              {prodiFetchError && (
-                <span className="mb-filter-error-text">
-                  Gagal memuat data program studi. Silakan muat ulang halaman.
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="mb-table-card">
-            <div className="mb-table-wrap">
-              <table className="mb-table">
-                <thead>
-                  <tr>
-                    <th className="mb-table-th col-num">NO</th>
-                    <th className="mb-table-th col-student">MAHASISWA</th>
-                    <th className="mb-table-th col-thesis">JUDUL TUGAS AKHIR</th>
-                    <th className="mb-table-th col-prodi">PRODI</th>
-                    <th className="mb-table-th col-status">STATUS</th>
-                    <th className="mb-table-th col-actions">ACTIONS</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {isLoadingStudents ? (
-                    <tr>
-                      <td colSpan={6}>
-                        <div className="mb-loading-state">
-                          <Loader size={20} className="mb-spinner" />
-                          <span className="mb-loading-text">Memuat data mahasiswa bimbingan...</span>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : studentsError ? (
-                    <tr>
-                      <td colSpan={6}>
-                        <div className="mb-empty-state">
-                          <AlertCircle size={20} color="#EF4444" className="mb-empty-icon" />
-                          <div className="mb-empty-title mb-empty-title-error">
-                            Gagal Memuat Data
-                          </div>
-                          <div className="mb-empty-desc mb-empty-desc-error">
-                            {typeof studentsError === 'string' ? studentsError : 'Terjadi kesalahan saat memuat data mahasiswa bimbingan.'}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={fetchMahasiswaBimbingan}
-                            className="mb-btn-action mb-btn-retry"
-                          >
-                            Coba Lagi
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : students.length === 0 ? (
-                    <tr>
-                      <td colSpan={6}>
-                        <div className="mb-empty-state">
-                          <div className="mb-empty-title">
-                            Tidak ada mahasiswa bimbingan ditemukan
-                          </div>
-                          <div className="mb-empty-desc">
-                            Coba sesuaikan kata kunci pencarian atau filter yang Anda gunakan.
-                          </div>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : (
-                    students.map((item, idx) => {
-                      const mhs = item.mahasiswa || {};
-                      const studentName = mhs.name || 'Mahasiswa';
-                      const studentNim = mhs.nim || '-';
-                      const prodiName = mhs.studyProgram?.name || '-';
-                      const thesisTitle = item.judulTugasAkhirIndonesia || item.judulTugasAkhirInggris || '-';
-                      const rowNum = (currentPage - 1) * numericLimit + idx + 1;
-
-                      const currentStatus = getCurrentStatus(item);
-                      const currentStatusCfg = STATUS_CONFIG[currentStatus.value] || STATUS_CONFIG['SK Belum Terbit'];
-
-                      return (
-                        <tr
-                          key={item.id || idx}
-                          className={`mb-table-tr ${idx < students.length - 1 ? 'has-border' : ''}`}
-                        >
-                          <td className="mb-table-td col-num">{rowNum}</td>
-                          <td className="mb-table-td col-student">
-                            <div className="mb-student-flex">
-                              <div className="mb-avatar-initials">
-                                {getInitials(studentName)}
-                              </div>
-                              <div className="mb-student-info">
-                                <div className="mb-student-name">{studentName}</div>
-                                <div className="mb-student-nim">{studentNim}</div>
-                              </div>
-                            </div>
-                          </td>
-                          {/* Kolom Judul Tugas Akhir */}
-                          <td className="mb-table-td col-thesis">
-                            <span className="mb-thesis-title">{thesisTitle}</span>
-                          </td>
-                          <td className="mb-table-td">
-                            <span className="mb-prodi-text">{prodiName}</span>
-                          </td>
-                          <td className="mb-table-td mb-table-td-center">
-                            <div className="mb-status-current">
-                              <span className="mb-status-current-label">{currentStatus.label}</span>
-                              <span
-                                className="mb-status-badge"
-                                style={{
-                                  background: currentStatusCfg.bg,
-                                  color: currentStatusCfg.color,
-                                  border: `1.5px solid ${currentStatusCfg.border}`,
-                                }}
-                              >
-                                {currentStatusCfg.label}
-                              </span>
-                            </div>
-                          </td>
-                          <td className="mb-table-td mb-table-td-center">
-                            <div className="mb-actions-flex">
-                              <button
-                                type="button"
-                                onClick={() => setSkModalStudent(item)}
-                                className="mb-btn-action mb-btn-skta"
-                              >
-                                Lihat SK TA
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="mb-pagination-container">
-              <div className="mb-pagination-info">
-                Menampilkan {startIndex} - {endIndex} dari {' '}{paginationMeta.total} data
+        <main className="mb-content">
+          <div className="mb-container">
+            <div className="mb-page-header">
+              <div className="mb-page-header-text">
+                <h2 className="mb-page-title">Progres Mahasiswa Bimbingan</h2>
+                <p className="mb-page-desc">
+                  Pantau pendaftaran tugas akhir mahasiswa bimbingan, status SK TA, dan kelengkapan berkas.
+                </p>
               </div>
 
-              <div className="mb-pagination-right">
-                <div className="mb-pagination-controls">
-                  <button
-                    type="button"
-                    disabled={currentPage <= 1}
-                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                    className="mb-page-btn nav-btn"
-                    title="Halaman Sebelumnya"
-                  >
-                    <ChevronLeft size={16} />
-                  </button>
+              <div className="mb-page-header-actions">
+                <button
+                  type="button"
+                  onClick={handleExportData}
+                  disabled={isExporting}
+                  className="mb-btn-export"
+                >
+                  <Download size={14} />
+                  <span>{isExporting ? 'Mengunduh...' : 'Unduh Data'}</span>
+                </button>
+              </div>
+            </div>
 
-                  {getPageNumbers().map((item, idx) => {
-                    if (item === '...') {
+            {feedback && (
+              <div className={`mb-alert-banner mb-alert-banner--${feedback.type}`} role="alert">
+                <div className="mb-alert-content">
+                  <AlertCircle size={15} />
+                  <span>{feedback.message}</span>
+                </div>
+                <button
+                  type="button"
+                  className="mb-alert-close"
+                  onClick={() => setFeedback(null)}
+                  aria-label="Tutup pemberitahuan"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            )}
+
+            <div className="mb-filter-container">
+              <div className="mb-filter-search-wrap">
+                <Search size={14} className="mb-filter-search-icon" />
+                <input
+                  type="text"
+                  placeholder="Cari nama atau NIM mahasiswa..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="mb-filter-search-input"
+                  aria-label="Cari nama atau NIM mahasiswa"
+                />
+              </div>
+
+              <div className="mb-filter-select-wrap">
+                <select
+                  value={selectedProdi}
+                  onChange={handleProdiChange}
+                  disabled={isLoadingProdi || prodiFetchError}
+                  className={`mb-filter-select ${prodiFetchError ? 'has-error' : ''}`}
+                  aria-label="Filter berdasarkan program studi"
+                >
+                  {isLoadingProdi ? (
+                    <option value="">Memuat prodi...</option>
+                  ) : prodiFetchError ? (
+                    <option value="">Gagal memuat program studi</option>
+                  ) : (
+                    <>
+                      <option value="">Semua Prodi</option>
+                      {studyPrograms.map((prodi) => (
+                        <option key={prodi.id} value={prodi.id}>
+                          {prodi.name}
+                        </option>
+                      ))}
+                    </>
+                  )}
+                </select>
+
+                {prodiFetchError && (
+                  <div className="mb-filter-error-text">
+                    <span>Gagal memuat data program studi.</span>{' '}
+                    <button
+                      type="button"
+                      className="mb-filter-retry-link"
+                      onClick={fetchStudyPrograms}
+                    >
+                      Muat ulang
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="mb-table-card">
+              <div className="mb-table-wrap">
+                <table className="mb-table">
+                  <thead>
+                    <tr>
+                      <th className="mb-table-th col-num">NO</th>
+                      <th className="mb-table-th col-student">MAHASISWA</th>
+                      <th className="mb-table-th col-thesis">JUDUL TUGAS AKHIR</th>
+                      <th className="mb-table-th col-prodi">PRODI</th>
+                      <th className="mb-table-th col-status">STATUS</th>
+                      <th className="mb-table-th col-actions">ACTIONS</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {isLoadingStudents ? (
+                      <tr className="mb-state-row">
+                        <td colSpan={6}>
+                          <div className="mb-loading-state">
+                            <Loader size={18} className="mb-spinner" />
+                            <span className="mb-loading-text">Memuat data mahasiswa bimbingan...</span>
+                          </div>
+                        </td>
+                      </tr>
+                    ) : studentsError ? (
+                      <tr className="mb-state-row">
+                        <td colSpan={6}>
+                          <div className="mb-empty-state">
+                            <AlertCircle size={20} className="mb-empty-icon mb-empty-icon--error" />
+                            <div className="mb-empty-title mb-empty-title-error">
+                              Gagal Memuat Data
+                            </div>
+                            <div className="mb-empty-desc mb-empty-desc-error">
+                              {typeof studentsError === 'string'
+                                ? studentsError
+                                : 'Terjadi kesalahan saat memuat data mahasiswa bimbingan.'}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={fetchMahasiswaBimbingan}
+                              className="mb-btn-action mb-btn-retry"
+                            >
+                              Coba Lagi
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ) : students.length === 0 ? (
+                      <tr className="mb-state-row">
+                        <td colSpan={6}>
+                          <div className="mb-empty-state">
+                            <div className="mb-empty-title">
+                              Tidak ada mahasiswa bimbingan ditemukan
+                            </div>
+                            <div className="mb-empty-desc">
+                              Coba sesuaikan kata kunci pencarian atau filter yang Anda gunakan.
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    ) : (
+                      students.map((item, idx) => {
+                        const mhs = item.mahasiswa || {};
+                        const studentName = mhs.name || 'Mahasiswa';
+                        const studentNim = mhs.nim || '-';
+                        const prodiName = mhs.studyProgram?.name || '-';
+                        const thesisTitle =
+                          item.judulTugasAkhirIndonesia || item.judulTugasAkhirInggris || '-';
+                        const rowNum = (paginationMeta.page - 1) * numericLimit + idx + 1;
+
+                        const currentStatus = getCurrentStatus(item);
+                        const currentStatusCfg =
+                          STATUS_CONFIG[currentStatus.value] || STATUS_CONFIG['SK Belum Terbit'];
+                        const badgeVariant = currentStatusCfg.variant || 'neutral';
+
+                        return (
+                          <tr
+                            key={item.id || idx}
+                            className={`mb-table-tr ${idx < students.length - 1 ? 'has-border' : ''}`}
+                          >
+                            <td className="mb-table-td col-num" data-label="No">
+                              {rowNum}
+                            </td>
+                            <td className="mb-table-td col-student" data-label="Mahasiswa">
+                              <div className="mb-student-flex">
+                                <div className="mb-avatar-initials">
+                                  {getInitials(studentName)}
+                                </div>
+                                <div className="mb-student-info">
+                                  <div className="mb-student-name">{studentName}</div>
+                                  <div className="mb-student-nim">{studentNim}</div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="mb-table-td col-thesis" data-label="Judul Tugas Akhir">
+                              <span className="mb-thesis-title">{thesisTitle}</span>
+                            </td>
+                            <td className="mb-table-td col-prodi" data-label="Prodi">
+                              <span className="mb-prodi-text">{prodiName}</span>
+                            </td>
+                            <td className="mb-table-td mb-table-td-center" data-label="Status">
+                              <div className="mb-status-current">
+                                <span className="mb-status-current-label">{currentStatus.label}</span>
+                                <span className={`mb-status-badge mb-status-badge--${badgeVariant}`}>
+                                  {currentStatusCfg.label}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="mb-table-td mb-table-td-center" data-label="Actions">
+                              <div className="mb-actions-flex">
+                                <button
+                                  type="button"
+                                  onClick={() => setSkModalStudent(item)}
+                                  className="mb-btn-action mb-btn-skta"
+                                >
+                                  Lihat SK TA
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="mb-pagination-container">
+                <div className="mb-pagination-info">
+                  Menampilkan <strong>{startIndex}</strong> - <strong>{endIndex}</strong> dari{' '}
+                  <strong>{paginationMeta.total}</strong> data
+                </div>
+
+                <div className="mb-pagination-right">
+                  <div className="mb-pagination-controls">
+                    <button
+                      type="button"
+                      disabled={currentPage <= 1}
+                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                      className="mb-page-btn nav-btn"
+                      title="Halaman Sebelumnya"
+                      aria-label="Halaman Sebelumnya"
+                    >
+                      <ChevronLeft size={14} />
+                    </button>
+
+                    {getPageNumbers().map((item, idx) => {
+                      if (item === '...') {
+                        return (
+                          <span key={`ellipsis-${idx}`} className="mb-page-ellipsis">
+                            ...
+                          </span>
+                        );
+                      }
+                      const pageNum = Number(item);
+                      const isActive = pageNum === currentPage;
                       return (
-                        <span key={`ellipsis-${idx}`} className="mb-page-ellipsis">
-                          ...
-                        </span>
+                        <button
+                          key={pageNum}
+                          type="button"
+                          onClick={() => setCurrentPage(pageNum)}
+                          className={`mb-page-btn num-btn ${isActive ? 'active' : ''}`}
+                          aria-label={`Halaman ${pageNum}`}
+                          aria-current={isActive ? 'page' : undefined}
+                        >
+                          {pageNum}
+                        </button>
                       );
-                    }
-                    const pageNum = Number(item);
-                    const isActive = pageNum === currentPage;
-                    return (
-                      <button
-                        key={pageNum}
-                        type="button"
-                        onClick={() => setCurrentPage(pageNum)}
-                        className={`mb-page-btn num-btn ${isActive ? 'active' : ''}`}
-                      >
-                        {pageNum}
-                      </button>
-                    );
-                  })}
+                    })}
 
-                  <button
-                    type="button"
-                    disabled={currentPage >= paginationMeta.totalPages || paginationMeta.total === 0}
-                    onClick={() => setCurrentPage((p) => Math.min(paginationMeta.totalPages, p + 1))}
-                    className="mb-page-btn nav-btn"
-                    title="Halaman Berikutnya"
-                  >
-                    <ChevronRight size={16} />
-                  </button>
+                    <button
+                      type="button"
+                      disabled={
+                        currentPage >= paginationMeta.totalPages || paginationMeta.total === 0
+                      }
+                      onClick={() =>
+                        setCurrentPage((p) => Math.min(paginationMeta.totalPages, p + 1))
+                      }
+                      className="mb-page-btn nav-btn"
+                      title="Halaman Berikutnya"
+                      aria-label="Halaman Berikutnya"
+                    >
+                      <ChevronRight size={14} />
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -515,13 +623,10 @@ const MahasiswaBimbingan = () => {
 
       <AnimatePresence>
         {skModalStudent && (
-          <SKTAModal
-            student={skModalStudent}
-            onClose={() => setSkModalStudent(null)}
-          />
+          <SKTAModal student={skModalStudent} onClose={() => setSkModalStudent(null)} />
         )}
       </AnimatePresence>
-    </>
+    </div>
   );
 };
 

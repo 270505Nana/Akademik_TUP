@@ -1,70 +1,77 @@
 export const STATUS_CONFIG = {
   'SK Terbit': {
     label: 'SK Terbit',
+    variant: 'success',
     bg: '#DCFCE7',
     color: '#15803D',
     border: '#BBF7D0',
   },
   'SK Belum Terbit': {
     label: 'SK Belum Terbit',
+    variant: 'danger',
     bg: '#FEE2E2',
     color: '#991B1B',
     border: '#FECACA',
   },
   'Dalam Proses': {
     label: 'Dalam Proses',
+    variant: 'info',
     bg: '#DBEAFE',
     color: '#1E40AF',
     border: '#BFDBFE',
   },
   'Mengirim Revisi': {
     label: 'Mengirim Revisi',
+    variant: 'warning',
     bg: '#FEF3C7',
     color: '#92400E',
     border: '#FDE68A',
   },
-  'Kadaluarsa': {
+  Kadaluarsa: {
     label: 'Kadaluarsa',
+    variant: 'neutral',
     bg: '#F3F4F6',
     color: '#4B5563',
     border: '#E5E7EB',
   },
-
-  // --- Tambahan untuk statusRegistrasi ---
   'Menunggu Pendaftaran': {
     label: 'Menunggu Pendaftaran',
+    variant: 'neutral',
     bg: '#F3F4F6',
     color: '#4B5563',
     border: '#E5E7EB',
   },
   'Disetujui / Dijadwalkan': {
     label: 'Disetujui / Dijadwalkan',
+    variant: 'success',
     bg: '#DCFCE7',
     color: '#15803D',
     border: '#BBF7D0',
   },
-
-  // --- Tambahan untuk statusYudisium ---
   'Belum Daftar': {
     label: 'Belum Daftar',
+    variant: 'neutral',
     bg: '#F3F4F6',
     color: '#4B5563',
     border: '#E5E7EB',
   },
   'Dalam Proses Yudisium': {
     label: 'Dalam Proses',
+    variant: 'info',
     bg: '#DBEAFE',
     color: '#1E40AF',
     border: '#BFDBFE',
   },
   'Revisi Berkas': {
     label: 'Revisi Berkas',
+    variant: 'warning',
     bg: '#FEF3C7',
     color: '#92400E',
     border: '#FDE68A',
   },
   'Lulus Yudisium': {
     label: 'Lulus Yudisium',
+    variant: 'success',
     bg: '#DCFCE7',
     color: '#15803D',
     border: '#BBF7D0',

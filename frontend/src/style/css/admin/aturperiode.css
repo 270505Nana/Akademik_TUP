@@ -449,6 +449,37 @@ body, html {
   background-color: #FEF2F2;
 }
 
+
+.aps-action-btns button.aps-btn-export {
+  border-color: #BBF7D0;
+  color: #15803D;
+  background-color: #F0FDF4;
+}
+
+.aps-action-btns button.aps-btn-export:hover:not(:disabled) {
+  border-color: #16A34A;
+  color: #166534;
+  background-color: #DCFCE7;
+}
+
+.aps-action-btns button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background-color: #F8FAFC;
+  color: #94A3B8;
+  border-color: #E2E8F0;
+}
+
+.aps-spin {
+  animation: aps-spin-anim 0.9s linear infinite;
+}
+
+@keyframes aps-spin-anim {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+
 /* Toggle Switch */
 .aps-pc-toggle {
   display: flex;

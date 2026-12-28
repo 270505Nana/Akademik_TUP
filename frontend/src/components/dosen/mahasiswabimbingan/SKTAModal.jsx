@@ -5,7 +5,6 @@ import api from '../../../service/api';
 import { generateDokumenValidasiBlob } from '../../admin/permohonanSK/Dokumenvalidasipdf';
 import Telulogo from '../../../assets/logo-telkom.png';
 
-
 const SKTAModal = ({ student, onClose }) => {
   const [pdfBlobUrl, setPdfBlobUrl] = useState(null);
   const [loadingPdf, setLoadingPdf] = useState(false);
@@ -16,7 +15,7 @@ const SKTAModal = ({ student, onClose }) => {
   const studentNim = mhs.nim || '-';
   const prodiName = mhs.studyProgram?.name || '-';
   const hasSkta = Boolean(student?.sktaDownloadUrl);
-  const isExpired = student?.status === 'Kadaluarsa';
+  const isExpired = student?.status === 'Kadaluarsa' || student?.statusSk === 'Kadaluarsa';
 
   const pdfBlobUrlRef = useRef(null);
 
@@ -28,10 +27,13 @@ const SKTAModal = ({ student, onClose }) => {
 
     if (!student || !hasSkta) {
       setPdfBlobUrl(null);
-      return;
+      setLoadingPdf(false);
+      setErrorPdf(null);
+      return undefined;
     }
 
     let isMounted = true;
+    let localUrl = null;
     setLoadingPdf(true);
     setErrorPdf(null);
 
@@ -42,9 +44,9 @@ const SKTAModal = ({ student, onClose }) => {
             responseType: 'blob',
           });
           if (isMounted) {
-            const url = URL.createObjectURL(response.data);
-            pdfBlobUrlRef.current = url;
-            setPdfBlobUrl(url);
+            localUrl = URL.createObjectURL(response.data);
+            pdfBlobUrlRef.current = localUrl;
+            setPdfBlobUrl(localUrl);
           }
           return;
         }
@@ -65,12 +67,11 @@ const SKTAModal = ({ student, onClose }) => {
 
         const blob = await generateDokumenValidasiBlob(payloadData);
         if (isMounted) {
-          const url = URL.createObjectURL(blob);
-          pdfBlobUrlRef.current = url;
-          setPdfBlobUrl(url);
+          localUrl = URL.createObjectURL(blob);
+          pdfBlobUrlRef.current = localUrl;
+          setPdfBlobUrl(localUrl);
         }
-      } catch (err) {
-        console.error('Gagal memuat preview dokumen SK TA:', err);
+      } catch {
         if (isMounted) setErrorPdf('Gagal memuat dokumen PDF SK TA.');
       } finally {
         if (isMounted) setLoadingPdf(false);
@@ -81,30 +82,19 @@ const SKTAModal = ({ student, onClose }) => {
 
     return () => {
       isMounted = false;
+      if (localUrl) {
+        URL.revokeObjectURL(localUrl);
+        if (pdfBlobUrlRef.current === localUrl) {
+          pdfBlobUrlRef.current = null;
+        }
+      }
     };
   }, [student, hasSkta, studentName, studentNim, prodiName]);
-
-  useEffect(() => {
-    return () => {
-      if (pdfBlobUrlRef.current) {
-        URL.revokeObjectURL(pdfBlobUrlRef.current);
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (pdfBlobUrlRef.current) {
-        URL.revokeObjectURL(pdfBlobUrlRef.current);
-      }
-    };
-  }, []);
 
   if (!student) return null;
 
   const handleDownload = () => {
     if (!pdfBlobUrl) return;
-    // Format nama file: SKTA_<NIM>_<NamaMahasiswa>.pdf
     const cleanNim = studentNim.replace(/[/\\?%*:|"<>]/g, '').trim();
     const cleanName = studentName.replace(/[/\\?%*:|"<>]/g, '').trim();
     const a = document.createElement('a');
@@ -118,25 +108,35 @@ const SKTAModal = ({ student, onClose }) => {
   return (
     <div className="mb-modal-overlay" onClick={onClose}>
       <motion.div
-        initial={{ scale: 0.94, opacity: 0, y: 10 }}
+        initial={{ scale: 0.95, opacity: 0, y: 10 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
-        exit={{ scale: 0.94, opacity: 0, y: 10 }}
+        exit={{ scale: 0.95, opacity: 0, y: 10 }}
         onClick={(e) => e.stopPropagation()}
-        className={`mb-modal-content ${hasSkta ? 'is-terbit' : ''}`}      >
+        className={`mb-modal-content ${hasSkta ? 'is-terbit' : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Surat Keputusan Tugas Akhir"
+      >
         <div className="mb-modal-header">
           <div className="mb-modal-header-left">
             <div className="mb-modal-icon-badge">
-              <FileText size={20} />
+              <FileText size={18} />
             </div>
             <div>
               <h3 className="mb-modal-title">Surat Keputusan Tugas Akhir</h3>
               <p className="mb-modal-sub">
-                {studentName} &bull; NIM: {studentNim} &bull; {prodiName}
+                {studentName} • NIM: {studentNim} • {prodiName}
               </p>
             </div>
           </div>
-          <button type="button" onClick={onClose} className="mb-modal-close-btn" title="Tutup Modal">
-            <X size={18} />
+          <button
+            type="button"
+            onClick={onClose}
+            className="mb-modal-close-btn"
+            title="Tutup Modal"
+            aria-label="Tutup modal"
+          >
+            <X size={16} />
           </button>
         </div>
 
@@ -144,27 +144,25 @@ const SKTAModal = ({ student, onClose }) => {
           {hasSkta ? (
             loadingPdf ? (
               <div className="mb-pdf-loading-wrap">
-                <Loader size={32} color="#FFFFFF" className="mb-spinner" />
+                <Loader size={28} className="mb-spinner mb-pdf-loading-icon" />
                 <span className="mb-pdf-loading-text">Memuat Dokumen SK TA...</span>
               </div>
             ) : errorPdf ? (
               <div className="mb-pdf-error-wrap">
-                <AlertCircle size={36} color="#EF4444" className="mb-pdf-error-icon" />
+                <AlertCircle size={32} className="mb-pdf-error-icon" />
                 <span className="mb-pdf-error-text">{errorPdf}</span>
               </div>
             ) : pdfBlobUrl ? (
               <>
                 {isExpired && (
                   <div className="mb-pdf-expired-banner">
-                    <AlertCircle size={16} />
+                    <AlertCircle size={15} />
                     <span>SK TA ini sudah kadaluarsa (masa berlaku telah berakhir).</span>
                   </div>
                 )}
                 <iframe
                   src={pdfBlobUrl}
                   title={`SK TA - ${studentName}`}
-                  width="100%"
-                  height="100%"
                   className="mb-pdf-iframe"
                 />
               </>
@@ -172,11 +170,9 @@ const SKTAModal = ({ student, onClose }) => {
           ) : (
             <div className="mb-pdf-unreleased-wrap">
               <div className="mb-pdf-unreleased-icon">
-                <AlertCircle size={28} />
+                <AlertCircle size={24} />
               </div>
-              <h4 className="mb-pdf-unreleased-title">
-                Dokumen SK TA belum tersedia
-              </h4>
+              <h4 className="mb-pdf-unreleased-title">Dokumen SK TA belum tersedia</h4>
               <p className="mb-pdf-unreleased-desc">
                 Mahasiswa <strong>{studentName}</strong> belum memiliki SK Tugas Akhir yang diterbitkan oleh bagian Akademik.
               </p>
@@ -185,17 +181,14 @@ const SKTAModal = ({ student, onClose }) => {
         </div>
 
         <div className="mb-modal-footer">
-          <button type="button" onClick={onClose} className="btn-detail mb-modal-btn-close">
+          <button type="button" onClick={onClose} className="mb-modal-btn-close">
             Tutup
           </button>
-          {hasSkta && pdfBlobUrl &&
-           (<button
-            type="button"
-            onClick={handleDownload}
-            className="mb-modal-btn-download"
-          >
-            <Download size={14} /> Unduh
-          </button>
+          {hasSkta && pdfBlobUrl && (
+            <button type="button" onClick={handleDownload} className="mb-modal-btn-download">
+              <Download size={13} />
+              <span>Unduh</span>
+            </button>
           )}
         </div>
       </motion.div>

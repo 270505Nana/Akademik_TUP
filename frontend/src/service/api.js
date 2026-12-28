@@ -524,6 +524,49 @@ export const downloadYudisiumRegistrationUpload = async (uploadId) => {
   return response.data;
 };
 
+export const exportYudisiumRegistrations = async (params = {}) => {
+  const cleanParams = {};
+  if (params.yudisiumPeriodId) {
+    cleanParams.yudisiumPeriodId = String(params.yudisiumPeriodId).trim();
+  }
+
+  try {
+    const response = await api.get('/api/yudisium-registrations/export', {
+      params: cleanParams,
+      responseType: 'blob',
+    });
+
+    if (response.data?.type === 'application/json') {
+      const errorText = await response.data.text();
+      const errorJson = JSON.parse(errorText);
+      throw new Error(errorJson.message || 'Gagal mengekspor data yudisium.');
+    }
+
+    let filename = 'Export_Yudisium.xlsx';
+    const disposition = response.headers?.['content-disposition'];
+    if (disposition && disposition.includes('filename=')) {
+      const match = disposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+      if (match && match[1]) filename = match[1].replace(/['"]/g, '').trim();
+    }
+
+    return { blob: response.data, filename };
+  } catch (err) {
+    if (err.response?.data instanceof Blob) {
+      try {
+        const errorText = await err.response.data.text();
+        const errorJson = JSON.parse(errorText);
+        throw new Error(errorJson.message || 'Gagal mengekspor data yudisium.');
+      } catch (parseErr) {
+        if (parseErr instanceof SyntaxError) {
+          throw new Error('Gagal memproses file export dari server.');
+        }
+        throw parseErr;
+      }
+    }
+    throw err;
+  }
+};
+
 // ------------------------------------------- SIDANG ADMIN -------------------------------------------
 export const getAllSidangRegistrations = async (params = {}) => {
   const response = await api.get('/api/sidang-registrations', { params });
@@ -1263,6 +1306,13 @@ export const updateAdminProdi = async (id, { email, name, phone, studyProgramId 
     payload.studyProgramId = studyProgramId;
   }
   const response = await api.put(`/api/admin-prodi/${encodeURIComponent(id)}`, payload);
+  return response.data;
+};
+
+// dihalaman kaprodi untuk akses informasi admin prodi
+export const getAdminProdiById = async (id, signal) => {
+  const config = signal ? { signal } : undefined;
+  const response = await api.get(`/api/admin-prodi/${encodeURIComponent(id)}`, config);
   return response.data;
 };
 
