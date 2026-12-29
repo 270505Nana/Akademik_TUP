@@ -1,8 +1,18 @@
-import React, { useState, useMemo } from 'react';
-import {Users,ClipboardCheck,Calendar,Clock,MapPin,Video,Eye,Search,Menu,X,} from 'lucide-react';
+import React, { useState, useMemo, useEffect } from 'react';
+import {
+  Users,
+  ClipboardCheck,
+  Calendar,
+  Clock,
+  MapPin,
+  Video,
+  Eye,
+  Search,
+  Menu,
+  X,
+} from 'lucide-react';
 import SidebarDosen from '../../components/sidebar/SidebarDosen';
 import FooterDosen from '../../components/common/FooterDosen';
-// import '../dashboard.css';
 import '../../style/css/dosen/dashboard.css';
 
 const DUMMY_PROFIL = {
@@ -159,12 +169,53 @@ const DUMMY_BIMBINGAN = [
   },
 ];
 
+const MOBILE_MEDIA_QUERY = '(max-width: 991.98px)';
+
+const getIsMobileViewport = () =>
+  typeof window !== 'undefined' ? window.matchMedia(MOBILE_MEDIA_QUERY).matches : false;
+
 const DashboardDosen = () => {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(getIsMobileViewport);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [isDesktopSidebarHidden, setIsDesktopSidebarHidden] = useState(false);
   const [mahasiswaDiuji, setMahasiswaDiuji] = useState(INITIAL_MAHASISWA_DIUJI);
   const [filterUji, setFilterUji] = useState('Perlu Diuji');
   const [searchBimbingan, setSearchBimbingan] = useState('');
   const [detailModal, setDetailModal] = useState(null);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia(MOBILE_MEDIA_QUERY);
+    const handleViewportChange = (event) => {
+      setIsMobile(event.matches);
+      if (!event.matches) {
+        setIsMobileSidebarOpen(false);
+      }
+    };
+    mediaQuery.addEventListener('change', handleViewportChange);
+    return () => mediaQuery.removeEventListener('change', handleViewportChange);
+  }, []);
+
+  useEffect(() => {
+    if (!detailModal && !(isMobile && isMobileSidebarOpen)) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key !== 'Escape') return;
+      if (detailModal) {
+        setDetailModal(null);
+      } else if (isMobile && isMobileSidebarOpen) {
+        setIsMobileSidebarOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [detailModal, isMobile, isMobileSidebarOpen]);
+
+  const handleToggleSidebar = () => {
+    if (isMobile) {
+      setIsMobileSidebarOpen((prev) => !prev);
+    } else {
+      setIsDesktopSidebarHidden((prev) => !prev);
+    }
+  };
 
   const countPerluDiuji = useMemo(
     () => mahasiswaDiuji.filter((item) => item.status !== 'Selesai').length,
@@ -205,314 +256,335 @@ const DashboardDosen = () => {
 
   const countP1 = DUMMY_BIMBINGAN.filter((m) => m.peran === 'Pembimbing 1').length;
   const countP2 = DUMMY_BIMBINGAN.filter((m) => m.peran === 'Pembimbing 2').length;
+  const isSidebarExpanded = isMobile ? isMobileSidebarOpen : !isDesktopSidebarHidden;
 
   return (
-    <>
-      <SidebarDosen isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+    <div
+      className={`dd-layout ${
+        !isMobile && isDesktopSidebarHidden ? 'dd-sidebar-hidden' : ''
+      }`}
+    >
+      <SidebarDosen
+        isOpen={isMobile ? isMobileSidebarOpen : false}
+        onClose={() => setIsMobileSidebarOpen(false)}
+      />
 
-      <div id="main-content">
-        <header className="topbar topbar-dosen">
+      <div className="dd-main">
+        <header className="dd-topbar">
           <button
             type="button"
-            className="topbar-toggle topbar-toggle-dosen"
-            onClick={() => setSidebarOpen(true)}
+            className="dd-burger-btn"
+            onClick={handleToggleSidebar}
+            aria-label={isSidebarExpanded ? 'Sembunyikan menu navigasi' : 'Tampilkan menu navigasi'}
+            aria-expanded={isSidebarExpanded}
           >
-            <Menu size={20} />
+            <Menu size={18} strokeWidth={2.4} />
           </button>
-          <div className="topbar-brand topbar-brand-dosen">Beranda</div>
+          <h1 className="dd-topbar-title">Beranda</h1>
         </header>
 
-        <main className="page-body dd-container">
-          <section className="dd-hero-card">
-            <span className="dd-hero-period">{DUMMY_PROFIL.periodeAktif}</span>
-            <h1 className="dd-hero-name">{DUMMY_PROFIL.nama}</h1>
-            <p className="dd-hero-meta">Kelompok Keahlian: {DUMMY_PROFIL.kk}</p>
-          </section>
+        <main className="dd-content">
+          <div className="dd-container">
+            <section className="dd-hero-card">
+              <span className="dd-hero-period">{DUMMY_PROFIL.periodeAktif}</span>
+              <h2 className="dd-hero-name">{DUMMY_PROFIL.nama}</h2>
+              <p className="dd-hero-meta">Kelompok Keahlian: {DUMMY_PROFIL.kk}</p>
+            </section>
 
-          <section className="dd-stat-card-group">
-            <div className="dd-stat-item">
-              <div className="dd-stat-top">
-                <span className="dd-stat-label">Total Mahasiswa Bimbingan</span>
-                <Users size={18} className="dd-stat-icon" />
-              </div>
-              <div className="dd-stat-value">{DUMMY_BIMBINGAN.length}</div>
-              <div className="dd-stat-sub">
-                Pembimbing 1: <strong>{countP1}</strong> &middot; Pembimbing 2:{' '}
-                <strong>{countP2}</strong>
-              </div>
-            </div>
-
-            <div className="dd-stat-item">
-              <div className="dd-stat-top">
-                <span className="dd-stat-label">Mahasiswa Perlu Diuji</span>
-                <ClipboardCheck size={18} className="dd-stat-icon dd-stat-icon--danger" />
-              </div>
-              <div className="dd-stat-value dd-stat-value--danger">{countPerluDiuji}</div>
-              <div className="dd-stat-sub">
-                Total penugasan uji: <strong>{mahasiswaDiuji.length}</strong> &middot; Selesai:{' '}
-                <strong className="dd-text-success">{countSelesaiUji}</strong>
-              </div>
-            </div>
-
-            <div className="dd-stat-item">
-              <div className="dd-stat-top">
-                <span className="dd-stat-label">Jadwal Terdekat</span>
-                <Calendar size={18} className="dd-stat-icon" />
-              </div>
-              <div className="dd-stat-value dd-stat-value--date">22 Des 2026 &middot; 09:00</div>
-            </div>
-          </section>
-
-          <section className="dd-panel">
-            <div className="dd-panel-head">
-              <div>
-                <h2 className="dd-panel-title">3 Jadwal Sidang Terdekat</h2>
-                <p className="dd-panel-subtitle">
-                  Urutan pelaksanaan sidang terdekat baik sebagai penguji maupun pembimbing.
-                </p>
-              </div>
-              <span className="dd-panel-meta">Menampilkan {DUMMY_JADWAL_TERDEKAT.length} jadwal</span>
-            </div>
-
-            <div className="dd-schedule-list">
-              {DUMMY_JADWAL_TERDEKAT.map((item) => (
-                <div key={item.id} className="dd-schedule-row">
-                  <div className="dd-date-box">
-                    <span className="dd-date-month">{item.bulan}</span>
-                    <span className="dd-date-day">{item.tanggal}</span>
-                  </div>
-
-                  <div className="dd-schedule-time">
-                    <div className="dd-schedule-day">{item.hari}</div>
-                    <div className="dd-schedule-hour">
-                      <Clock size={12} />
-                      <span>{item.jam}</span>
-                    </div>
-                  </div>
-
-                  <div className="dd-schedule-info">
-                    <div className="dd-student-line">
-                      <span className="dd-student-name">{item.nama}</span>
-                      <span className="dd-student-nim">{item.nim}</span>
-                      <span className="dd-student-dot">&middot;</span>
-                      <span className="dd-student-prodi">{item.prodi}</span>
-                    </div>
-                    <div className="dd-student-title">{item.judul}</div>
-                    <div className="dd-student-meta">
-                      <span className="dd-role-text">{item.peran}</span>
-                      <span className="dd-student-dot">&middot;</span>
-                      <span className="dd-location-text">
-                        {item.mode === 'Daring' ? <Video size={12} /> : <MapPin size={12} />}
-                        <span>{item.lokasi}</span>
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="dd-schedule-actions">
-                    <span className="dd-status-text dd-status--warning">{item.status}</span>
-                    <button
-                      type="button"
-                      className="dd-btn-outline"
-                      onClick={() => setDetailModal(item)}
-                    >
-                      <Eye size={14} />
-                      <span>Detail</span>
-                    </button>
-                  </div>
+            <section className="dd-stat-card-group">
+              <div className="dd-stat-item">
+                <div className="dd-stat-top">
+                  <span className="dd-stat-label">Total Mahasiswa Bimbingan</span>
+                  <Users size={16} className="dd-stat-icon" />
                 </div>
-              ))}
-            </div>
-          </section>
-
-          <section className="dd-panel">
-            <div className="dd-panel-head dd-panel-head--wrap">
-              <div>
-                <h2 className="dd-panel-title">Mahasiswa yang Perlu Diuji</h2>
-                <p className="dd-panel-subtitle">
-                  Daftar mahasiswa pada periode aktif yang dijadwalkan untuk Anda uji.
-                </p>
+                <div className="dd-stat-value">{DUMMY_BIMBINGAN.length}</div>
+                <div className="dd-stat-sub">
+                  Pembimbing 1: <strong>{countP1}</strong> &middot; Pembimbing 2:{' '}
+                  <strong>{countP2}</strong>
+                </div>
               </div>
 
-              <div className="dd-tab-group">
-                <button
-                  type="button"
-                  className={`dd-tab-btn ${filterUji === 'Perlu Diuji' ? 'is-active' : ''}`}
-                  onClick={() => setFilterUji('Perlu Diuji')}
-                >
-                  Perlu Diuji ({countPerluDiuji})
-                </button>
-                <button
-                  type="button"
-                  className={`dd-tab-btn ${filterUji === 'Selesai' ? 'is-active' : ''}`}
-                  onClick={() => setFilterUji('Selesai')}
-                >
-                  Selesai ({countSelesaiUji})
-                </button>
-                <button
-                  type="button"
-                  className={`dd-tab-btn ${filterUji === 'Semua' ? 'is-active' : ''}`}
-                  onClick={() => setFilterUji('Semua')}
-                >
-                  Semua ({mahasiswaDiuji.length})
-                </button>
+              <div className="dd-stat-item">
+                <div className="dd-stat-top">
+                  <span className="dd-stat-label">Mahasiswa Perlu Diuji</span>
+                  <ClipboardCheck size={16} className="dd-stat-icon dd-stat-icon--danger" />
+                </div>
+                <div className="dd-stat-value dd-stat-value--danger">{countPerluDiuji}</div>
+                <div className="dd-stat-sub">
+                  Total penugasan uji: <strong>{mahasiswaDiuji.length}</strong> &middot; Selesai:{' '}
+                  <strong className="dd-text-success">{countSelesaiUji}</strong>
+                </div>
               </div>
-            </div>
 
-            <div className="dd-table-wrap">
-              <table className="dd-table">
-                <thead>
-                  <tr>
-                    <th>Mahasiswa &amp; NIM</th>
-                    <th>Peran Uji</th>
-                    <th>Judul Tugas Akhir</th>
-                    <th>Jadwal &amp; Ruang</th>
-                    <th>Status</th>
-                    <th className="dd-th-right">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredUji.length === 0 ? (
+              <div className="dd-stat-item">
+                <div className="dd-stat-top">
+                  <span className="dd-stat-label">Jadwal Terdekat</span>
+                  <Calendar size={16} className="dd-stat-icon" />
+                </div>
+                <div className="dd-stat-value dd-stat-value--date">22 Des 2026 &middot; 09:00</div>
+              </div>
+            </section>
+
+            <section className="dd-panel">
+              <div className="dd-panel-head">
+                <div>
+                  <h3 className="dd-panel-title">3 Jadwal Sidang Terdekat</h3>
+                  <p className="dd-panel-subtitle">
+                    Urutan pelaksanaan sidang terdekat baik sebagai penguji maupun pembimbing.
+                  </p>
+                </div>
+                <span className="dd-panel-meta">Menampilkan {DUMMY_JADWAL_TERDEKAT.length} jadwal</span>
+              </div>
+
+              <div className="dd-schedule-list">
+                {DUMMY_JADWAL_TERDEKAT.map((item) => (
+                  <div key={item.id} className="dd-schedule-row">
+                    <div className="dd-date-box">
+                      <span className="dd-date-month">{item.bulan}</span>
+                      <span className="dd-date-day">{item.tanggal}</span>
+                    </div>
+
+                    <div className="dd-schedule-time">
+                      <div className="dd-schedule-day">{item.hari}</div>
+                      <div className="dd-schedule-hour">
+                        <Clock size={11} />
+                        <span>{item.jam}</span>
+                      </div>
+                    </div>
+
+                    <div className="dd-schedule-info">
+                      <div className="dd-student-line">
+                        <span className="dd-student-name">{item.nama}</span>
+                        <span className="dd-student-nim">{item.nim}</span>
+                        <span className="dd-student-dot">&middot;</span>
+                        <span className="dd-student-prodi">{item.prodi}</span>
+                      </div>
+                      <div className="dd-student-title" title={item.judul}>{item.judul}</div>
+                      <div className="dd-student-meta">
+                        <span className="dd-role-text">{item.peran}</span>
+                        <span className="dd-student-dot">&middot;</span>
+                        <span className="dd-location-text">
+                          {item.mode === 'Daring' ? <Video size={11} /> : <MapPin size={11} />}
+                          <span>{item.lokasi}</span>
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="dd-schedule-actions">
+                      <span className="dd-status-text dd-status--warning">{item.status}</span>
+                      <button
+                        type="button"
+                        className="dd-btn-outline"
+                        onClick={() => setDetailModal(item)}
+                      >
+                        <Eye size={13} />
+                        <span>Detail</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="dd-panel">
+              <div className="dd-panel-head dd-panel-head--wrap">
+                <div>
+                  <h3 className="dd-panel-title">Mahasiswa yang Perlu Diuji</h3>
+                  <p className="dd-panel-subtitle">
+                    Daftar mahasiswa pada periode aktif yang dijadwalkan untuk Anda uji.
+                  </p>
+                </div>
+
+                <div className="dd-tab-group">
+                  <button
+                    type="button"
+                    className={`dd-tab-btn ${filterUji === 'Perlu Diuji' ? 'is-active' : ''}`}
+                    onClick={() => setFilterUji('Perlu Diuji')}
+                  >
+                    Perlu Diuji ({countPerluDiuji})
+                  </button>
+                  <button
+                    type="button"
+                    className={`dd-tab-btn ${filterUji === 'Selesai' ? 'is-active' : ''}`}
+                    onClick={() => setFilterUji('Selesai')}
+                  >
+                    Selesai ({countSelesaiUji})
+                  </button>
+                  <button
+                    type="button"
+                    className={`dd-tab-btn ${filterUji === 'Semua' ? 'is-active' : ''}`}
+                    onClick={() => setFilterUji('Semua')}
+                  >
+                    Semua ({mahasiswaDiuji.length})
+                  </button>
+                </div>
+              </div>
+
+              <div className="dd-table-wrap">
+                <table className="dd-table">
+                  <thead>
                     <tr>
-                      <td colSpan="6" className="dd-empty-cell">
-                        Tidak ada data mahasiswa untuk filter ini.
-                      </td>
+                      <th>Mahasiswa &amp; NIM</th>
+                      <th>Peran Uji</th>
+                      <th>Judul Tugas Akhir</th>
+                      <th>Jadwal &amp; Ruang</th>
+                      <th>Status</th>
+                      <th className="dd-th-right">Aksi</th>
                     </tr>
-                  ) : (
-                    filteredUji.map((item) => (
-                      <tr key={item.id}>
-                        <td>
-                          <div className="dd-cell-name">{item.nama}</div>
-                          <div className="dd-cell-sub">
-                            {item.nim} &middot; {item.prodi}
-                          </div>
+                  </thead>
+                  <tbody>
+                    {filteredUji.length === 0 ? (
+                      <tr className="dd-empty-row">
+                        <td colSpan={6} className="dd-empty-cell">
+                          Tidak ada data mahasiswa untuk filter ini.
                         </td>
-                        <td>
-                          <span className="dd-role-text">{item.peranUji}</span>
-                        </td>
-                        <td>
-                          <div className="dd-cell-title" title={item.judul}>
-                            {item.judul}
-                          </div>
-                        </td>
-                        <td>
-                          <div className="dd-cell-date">{item.jadwal}</div>
-                          <div className="dd-cell-sub">{item.ruang}</div>
-                        </td>
-                        <td>
-                          <span
-                            className={`dd-status-text ${
-                              item.status === 'Selesai'
-                                ? 'dd-status--success'
-                                : 'dd-status--warning'
-                            }`}
-                          >
-                            {item.status}
-                          </span>
-                        </td>
-                        <td className="dd-td-actions">
-                          {item.status !== 'Selesai' && (
-                            <button
-                              type="button"
-                              className="dd-btn-done"
-                              onClick={() => handleTandaiSelesai(item.id)}
+                      </tr>
+                    ) : (
+                      filteredUji.map((item) => (
+                        <tr key={item.id}>
+                          <td data-label="Mahasiswa & NIM">
+                            <div className="dd-cell-stack">
+                              <div className="dd-cell-name">{item.nama}</div>
+                              <div className="dd-cell-sub">
+                                {item.nim} &middot; {item.prodi}
+                              </div>
+                            </div>
+                          </td>
+                          <td data-label="Peran Uji">
+                            <span className="dd-role-text">{item.peranUji}</span>
+                          </td>
+                          <td data-label="Judul Tugas Akhir" className="dd-td-title">
+                            <div className="dd-cell-title" title={item.judul}>
+                              {item.judul}
+                            </div>
+                          </td>
+                          <td data-label="Jadwal & Ruang">
+                            <div className="dd-cell-stack">
+                              <div className="dd-cell-date">{item.jadwal}</div>
+                              <div className="dd-cell-sub">{item.ruang}</div>
+                            </div>
+                          </td>
+                          <td data-label="Status">
+                            <span
+                              className={`dd-status-text ${
+                                item.status === 'Selesai'
+                                  ? 'dd-status--success'
+                                  : 'dd-status--warning'
+                              }`}
                             >
-                              Selesai
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            className="dd-icon-btn"
-                            title="Lihat Detail"
-                            onClick={() => setDetailModal(item)}
-                          >
-                            <Eye size={15} />
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </section>
+                              {item.status}
+                            </span>
+                          </td>
+                          <td data-label="Aksi">
+                            <div className="dd-td-actions">
+                              {item.status !== 'Selesai' && (
+                                <button
+                                  type="button"
+                                  className="dd-btn-done"
+                                  onClick={() => handleTandaiSelesai(item.id)}
+                                >
+                                  Selesai
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className="dd-icon-btn"
+                                title="Lihat Detail"
+                                aria-label={`Lihat detail ${item.nama}`}
+                                onClick={() => setDetailModal(item)}
+                              >
+                                <Eye size={14} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
 
-          <section className="dd-panel">
-            <div className="dd-panel-head dd-panel-head--wrap">
-              <div>
-                <h2 className="dd-panel-title">Daftar Mahasiswa Bimbingan</h2>
-                <p className="dd-panel-subtitle">
-                  Seluruh mahasiswa bimbingan aktif dan selesai pada periode berjalan.
-                </p>
+            <section className="dd-panel">
+              <div className="dd-panel-head dd-panel-head--wrap">
+                <div>
+                  <h3 className="dd-panel-title">Daftar Mahasiswa Bimbingan</h3>
+                  <p className="dd-panel-subtitle">
+                    Seluruh mahasiswa bimbingan aktif dan selesai pada periode berjalan.
+                  </p>
+                </div>
+
+                <div className="dd-search-box">
+                  <Search size={13} className="dd-search-icon" />
+                  <input
+                    type="text"
+                    className="dd-search-input"
+                    placeholder="Cari nama, NIM, atau judul..."
+                    value={searchBimbingan}
+                    onChange={(e) => setSearchBimbingan(e.target.value)}
+                  />
+                </div>
               </div>
 
-              <div className="dd-search-box">
-                <Search size={14} className="dd-search-icon" />
-                <input
-                  type="text"
-                  className="dd-search-input"
-                  placeholder="Cari nama, NIM, atau judul..."
-                  value={searchBimbingan}
-                  onChange={(e) => setSearchBimbingan(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="dd-table-wrap">
-              <table className="dd-table">
-                <thead>
-                  <tr>
-                    <th>Mahasiswa &amp; NIM</th>
-                    <th>Peran</th>
-                    <th>Judul Tugas Akhir</th>
-                    <th>Jadwal Sidang</th>
-                    <th>Status Sidang</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredBimbingan.length === 0 ? (
+              <div className="dd-table-wrap">
+                <table className="dd-table">
+                  <thead>
                     <tr>
-                      <td colSpan="5" className="dd-empty-cell">
-                        Mahasiswa tidak ditemukan.
-                      </td>
+                      <th>Mahasiswa &amp; NIM</th>
+                      <th>Peran</th>
+                      <th>Judul Tugas Akhir</th>
+                      <th>Jadwal Sidang</th>
+                      <th>Status Sidang</th>
                     </tr>
-                  ) : (
-                    filteredBimbingan.map((item) => (
-                      <tr key={item.id}>
-                        <td>
-                          <div className="dd-cell-name">{item.nama}</div>
-                          <div className="dd-cell-sub">
-                            {item.nim} &middot; {item.prodi}
-                          </div>
-                        </td>
-                        <td>
-                          <span className="dd-cell-role-dark">{item.peran}</span>
-                        </td>
-                        <td>
-                          <div className="dd-cell-title" title={item.judul}>
-                            {item.judul}
-                          </div>
-                        </td>
-                        <td>
-                          <div className="dd-cell-date">{item.jadwal}</div>
-                        </td>
-                        <td>
-                          <span
-                            className={`dd-status-text ${
-                              item.status === 'Selesai'
-                                ? 'dd-status--success'
-                                : 'dd-status--neutral'
-                            }`}
-                          >
-                            {item.status}
-                          </span>
+                  </thead>
+                  <tbody>
+                    {filteredBimbingan.length === 0 ? (
+                      <tr className="dd-empty-row">
+                        <td colSpan={5} className="dd-empty-cell">
+                          Mahasiswa tidak ditemukan.
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </section>
+                    ) : (
+                      filteredBimbingan.map((item) => (
+                        <tr key={item.id}>
+                          <td data-label="Mahasiswa & NIM">
+                            <div className="dd-cell-stack">
+                              <div className="dd-cell-name">{item.nama}</div>
+                              <div className="dd-cell-sub">
+                                {item.nim} &middot; {item.prodi}
+                              </div>
+                            </div>
+                          </td>
+                          <td data-label="Peran">
+                            <span className="dd-cell-role-dark">{item.peran}</span>
+                          </td>
+                          <td data-label="Judul Tugas Akhir" className="dd-td-title">
+                            <div className="dd-cell-title" title={item.judul}>
+                              {item.judul}
+                            </div>
+                          </td>
+                          <td data-label="Jadwal Sidang">
+                            <div className="dd-cell-date">{item.jadwal}</div>
+                          </td>
+                          <td data-label="Status Sidang">
+                            <span
+                              className={`dd-status-text ${
+                                item.status === 'Selesai'
+                                  ? 'dd-status--success'
+                                  : 'dd-status--neutral'
+                              }`}
+                            >
+                              {item.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
         </main>
 
         <FooterDosen />
@@ -520,15 +592,22 @@ const DashboardDosen = () => {
 
       {detailModal && (
         <div className="dd-modal-backdrop" onClick={() => setDetailModal(null)}>
-          <div className="dd-modal" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="dd-modal"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Detail Jadwal Sidang"
+          >
             <div className="dd-modal-head">
               <h3>Detail Jadwal Sidang</h3>
               <button
                 type="button"
                 className="dd-icon-btn"
                 onClick={() => setDetailModal(null)}
+                aria-label="Tutup detail"
               >
-                <X size={18} />
+                <X size={16} />
               </button>
             </div>
             <div className="dd-modal-body">
@@ -565,7 +644,7 @@ const DashboardDosen = () => {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 };
 

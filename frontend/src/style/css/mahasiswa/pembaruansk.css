@@ -609,3 +609,43 @@
   align-items: center;
   justify-content: center;
 }
+
+.pb-topbar-brand {
+  font-size: 15px;
+}
+
+.pb-status-only-wrap {
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.pb-status-only-actions {
+  text-align: center;
+}
+
+.pb-error-alert-wrap {
+  margin: 0 0 20px 0;
+}
+
+.pb-pre-line {
+  white-space: pre-line;
+}
+
+.pb-spinner-inline {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+
+.pb-form-grid.pb-mb-20,
+.pb-form-group.pb-mb-20 {
+  margin-bottom: 20px;
+}
+
+.pb-form-group.pb-mb-24 {
+  margin-bottom: 24px;
+}
+
+.pb-form-group.pb-mb-0 {
+  margin-bottom: 0;
+}
