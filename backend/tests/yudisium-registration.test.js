@@ -221,6 +221,11 @@ describe("Yudisium Registration - List & Filter by Periode", () => {
       vi.spyOn(prisma.yudisiumPeriod, "findFirst").mockResolvedValue(activePeriod2);
       vi.spyOn(prisma.dokumenPersyaratanBerkas, "findMany").mockResolvedValue([]);
       vi.spyOn(prisma.mahasiswa, "findUnique").mockResolvedValue({ id: "mhs-1" });
+      vi.spyOn(prisma.beritaAcaraSidangTugasAkhir, "findFirst").mockResolvedValue({
+        id: "ba-1",
+        keteranganLulus: "Lulus",
+        isPublish: new Date(),
+      });
       vi.spyOn(prisma.dosen, "findUnique")
         .mockResolvedValueOnce({ id: "doswal-1" })
         .mockResolvedValueOnce({ id: "dos-1" })
@@ -312,6 +317,11 @@ describe("Yudisium Registration - List & Filter by Periode", () => {
       });
       vi.spyOn(prisma.dokumenPersyaratanBerkas, "findMany").mockResolvedValue([]);
       vi.spyOn(prisma.mahasiswa, "findUnique").mockResolvedValue({ id: "mhs-uuid" });
+      vi.spyOn(prisma.beritaAcaraSidangTugasAkhir, "findFirst").mockResolvedValue({
+        id: "ba-1",
+        keteranganLulus: "Lulus",
+        isPublish: new Date(),
+      });
 
       vi.spyOn(prisma.yudisiumRegistration, "update").mockResolvedValue({
         ...existingDraftReg,
@@ -649,6 +659,62 @@ describe("Yudisium Registration - List & Filter by Periode", () => {
         })
       );
       expect(result.predikatYudisium).toBe("Sangat Memuaskan");
+    });
+  });
+
+  describe("Validasi Kelulusan Sidang Sebelum Daftar Yudisium", () => {
+    beforeEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("saveYudisiumRegistration: menolak (400) jika belum ada berita acara sidang yang dipublikasikan", async () => {
+      vi.spyOn(prisma.mahasiswa, "findUnique").mockResolvedValue({ id: "mhs-1" });
+      vi.spyOn(prisma.beritaAcaraSidangTugasAkhir, "findFirst").mockResolvedValue(null);
+
+      await expect(
+        saveYudisiumRegistration({ mahasiswaId: "mhs-1", program: "Reguler" }),
+      ).rejects.toThrowError("belum memiliki berita acara sidang tugas akhir yang dipublikasikan");
+    });
+
+    it("saveYudisiumRegistration: menolak (400) jika berita acara sidang berstatus Tidak Lulus", async () => {
+      vi.spyOn(prisma.mahasiswa, "findUnique").mockResolvedValue({ id: "mhs-tl" });
+      vi.spyOn(prisma.beritaAcaraSidangTugasAkhir, "findFirst").mockResolvedValue({
+        id: "ba-tl",
+        keteranganLulus: "Tidak Lulus",
+        isPublish: new Date(),
+      });
+
+      await expect(
+        saveYudisiumRegistration({ mahasiswaId: "mhs-tl", program: "Reguler" }),
+      ).rejects.toThrowError("tidak lulus sidang tugas akhir");
+    });
+
+    it("saveYudisiumRegistration: mengizinkan pendaftaran yudisium jika berita acara Lulus Bersyarat dan sudah dipublikasikan", async () => {
+      const activePeriod = { id: "yud-period-1", category: "pendaftaran", isOpen: true };
+      vi.spyOn(prisma.mahasiswa, "findUnique").mockResolvedValue({ id: "mhs-lb" });
+      vi.spyOn(prisma.beritaAcaraSidangTugasAkhir, "findFirst").mockResolvedValue({
+        id: "ba-lb",
+        keteranganLulus: "Lulus Bersyarat",
+        isPublish: new Date(),
+      });
+      vi.spyOn(prisma.yudisiumPeriod, "findFirst").mockResolvedValue(activePeriod);
+      vi.spyOn(prisma.yudisiumRegistration, "findFirst")
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(null);
+      const createSpy = vi.spyOn(prisma.yudisiumRegistration, "create").mockResolvedValue({
+        id: "yud-baru",
+        mahasiswaId: "mhs-lb",
+        isDraft: true,
+        yudisiumRegistrationPeriodId: activePeriod.id,
+      });
+
+      const result = await saveYudisiumRegistration({
+        mahasiswaId: "mhs-lb",
+        program: "Reguler",
+      });
+
+      expect(createSpy).toHaveBeenCalled();
+      expect(result.id).toBe("yud-baru");
     });
   });
 });

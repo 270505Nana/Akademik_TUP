@@ -7,6 +7,7 @@ import {
 } from "../utils/paginationHelper.js";
 import { uploadFile, deleteFile } from "./storageService.js";
 import { mapSidangRegistrationToFrontend } from "../mappers/sidangMapper.js";
+import { assertCanRegisterSidang } from "../utils/beritaAcaraHelper.js";
 import {
   DOCUMENT_CATEGORIES,
   NON_SIDANG_CATEGORY_MAP,
@@ -502,6 +503,7 @@ export const saveSidangRegistration = async (body, req) => {
       error.statusCode = 400;
       throw error;
     }
+    await assertCanRegisterSidang(mahasiswaId, id || null);
   }
 
   if (dosenPembimbing1Id) {
@@ -625,6 +627,7 @@ export const saveSidangRegistration = async (body, req) => {
       }
       upsertData.mahasiswaId = existing.mahasiswaId;
       upsertData.dosenWaliId = studentForSave.dosenWaliId;
+      await assertCanRegisterSidang(existing.mahasiswaId, id);
     }
 
     sidangRegistration = await prisma.sidangRegistration.update({
@@ -1099,6 +1102,7 @@ export const submitSidangRegistration = async (body, req) => {
       throw error;
     }
     updateData.dosenWaliId = s.dosenWaliId;
+    await assertCanRegisterSidang(mergedData.mahasiswaId, id);
   }
   if (mergedData.dosenPembimbing1Id) {
     const d1 = await prisma.dosen.findUnique({

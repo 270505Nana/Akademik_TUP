@@ -12,6 +12,7 @@ import {
   CUMLAUDE_CATEGORY_MAP,
 } from "../constants/documentCategories.js";
 import { generatePredikatYudisium } from "../utils/yudisiumRegistrationHelper.js";
+import { assertCanRegisterYudisium } from "../utils/beritaAcaraHelper.js";
 
 export const yudisiumInclude = {
   mahasiswa: {
@@ -505,6 +506,7 @@ export const saveYudisiumRegistration = async (body, req) => {
       error.statusCode = 404;
       throw error;
     }
+    await assertCanRegisterYudisium(mahasiswaId);
   }
 
   if (finalDosenWaliId) {
@@ -604,14 +606,15 @@ export const saveYudisiumRegistration = async (body, req) => {
   let yudisiumRegistration;
 
   if (id) {
-    if (activePeriod) {
-      const existing = await prisma.yudisiumRegistration.findUnique({
-        where: { id },
-        select: { isDraft: true },
-      });
-      if (existing?.isDraft) {
-        upsertData.yudisiumRegistrationPeriodId = activePeriod.id;
-      }
+    const existing = await prisma.yudisiumRegistration.findUnique({
+      where: { id },
+      select: { isDraft: true, mahasiswaId: true },
+    });
+    if (!mahasiswaId && existing?.mahasiswaId) {
+      await assertCanRegisterYudisium(existing.mahasiswaId);
+    }
+    if (activePeriod && existing?.isDraft) {
+      upsertData.yudisiumRegistrationPeriodId = activePeriod.id;
     }
 
     yudisiumRegistration = await prisma.yudisiumRegistration.update({
@@ -1042,6 +1045,7 @@ export const submitYudisiumRegistration = async (body, req) => {
       error.statusCode = 404;
       throw error;
     }
+    await assertCanRegisterYudisium(mergedData.mahasiswaId);
   }
 
   if (mergedData.dosenWaliId) {

@@ -424,6 +424,7 @@ describe("Sidang Registration - Endpoint Cek Kelompok Capstone", () => {
         id: "mhs-1",
         dosenWaliId: "dosen-wali-1",
       });
+      vi.spyOn(prisma.beritaAcaraSidangTugasAkhir, "findFirst").mockResolvedValue(null);
 
       const updateSpy = vi
         .spyOn(prisma.sidangRegistration, "update")
@@ -503,6 +504,7 @@ describe("Sidang Registration - Endpoint Cek Kelompok Capstone", () => {
         id: "mhs-1",
         dosenWaliId: "dosen-wali-1",
       });
+      vi.spyOn(prisma.beritaAcaraSidangTugasAkhir, "findFirst").mockResolvedValue(null);
       vi.spyOn(prisma.dosen, "findUnique")
         .mockResolvedValueOnce({ id: "dos-1" })
         .mockResolvedValueOnce({ id: "dos-2" });
@@ -622,6 +624,7 @@ describe("Sidang Registration - Endpoint Cek Kelompok Capstone", () => {
         id: "mhs-uuid",
         dosenWaliId: "dosen-wali-1",
       });
+      vi.spyOn(prisma.beritaAcaraSidangTugasAkhir, "findFirst").mockResolvedValue(null);
       vi.spyOn(prisma.dosen, "findUnique").mockResolvedValue({ id: "dos-1" });
       vi.spyOn(prisma.sidangRegistrationUpload, "findMany").mockResolvedValue(
         [],
@@ -795,6 +798,78 @@ describe("Sidang Registration - Endpoint Cek Kelompok Capstone", () => {
         .set("Authorization", `Bearer ${token}`)
         .send({ ipk: 3.7 });
       expect(resDeleted.status).toBe(404);
+    });
+  });
+
+  describe("Validasi Kelulusan Sidang Sebelum Daftar Ulang", () => {
+    beforeEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("saveSidangRegistration: menolak (400) jika mahasiswa sudah Lulus pada berita acara yang dipublikasikan", async () => {
+      vi.spyOn(prisma.mahasiswa, "findUnique").mockResolvedValue({
+        id: "mhs-lulus",
+        dosenWaliId: "doswal-1",
+      });
+      vi.spyOn(prisma.beritaAcaraSidangTugasAkhir, "findFirst").mockResolvedValue({
+        id: "ba-lulus",
+        keteranganLulus: "Lulus",
+        isPublish: new Date(),
+        sidangRegistrationId: "sid-lama",
+      });
+
+      await expect(
+        saveSidangRegistration({ mahasiswaId: "mhs-lulus", program: "Reguler" }),
+      ).rejects.toThrowError("sudah dinyatakan lulus sidang tugas akhir");
+    });
+
+    it("saveSidangRegistration: menolak (400) jika mahasiswa sudah Lulus Bersyarat pada berita acara yang dipublikasikan", async () => {
+      vi.spyOn(prisma.mahasiswa, "findUnique").mockResolvedValue({
+        id: "mhs-lulus-bersyarat",
+        dosenWaliId: "doswal-1",
+      });
+      vi.spyOn(prisma.beritaAcaraSidangTugasAkhir, "findFirst").mockResolvedValue({
+        id: "ba-lb",
+        keteranganLulus: "Lulus Bersyarat",
+        isPublish: new Date(),
+        sidangRegistrationId: "sid-lama",
+      });
+
+      await expect(
+        saveSidangRegistration({ mahasiswaId: "mhs-lulus-bersyarat", program: "Reguler" }),
+      ).rejects.toThrowError("sudah dinyatakan lulus sidang tugas akhir");
+    });
+
+    it("saveSidangRegistration: mengizinkan pendaftaran baru di periode baru jika berita acara sebelumnya Tidak Lulus", async () => {
+      const activePeriod = { id: "period-baru", category: "pendaftaran", isOpen: true };
+      vi.spyOn(prisma.mahasiswa, "findUnique").mockResolvedValue({
+        id: "mhs-tidak-lulus",
+        dosenWaliId: "doswal-1",
+      });
+      vi.spyOn(prisma.beritaAcaraSidangTugasAkhir, "findFirst").mockResolvedValue({
+        id: "ba-tl",
+        keteranganLulus: "Tidak Lulus",
+        isPublish: new Date(),
+        sidangRegistrationId: "sid-lama",
+      });
+      vi.spyOn(prisma.sidangPeriod, "findFirst").mockResolvedValue(activePeriod);
+      vi.spyOn(prisma.sidangRegistration, "findFirst")
+        .mockResolvedValueOnce({ id: "sid-lama", isDraft: false })
+        .mockResolvedValueOnce(null);
+      const createSpy = vi.spyOn(prisma.sidangRegistration, "create").mockResolvedValue({
+        id: "sid-baru",
+        mahasiswaId: "mhs-tidak-lulus",
+        isDraft: true,
+        sidangRegistrationPeriodId: activePeriod.id,
+      });
+
+      const result = await saveSidangRegistration({
+        mahasiswaId: "mhs-tidak-lulus",
+        program: "Reguler",
+      });
+
+      expect(createSpy).toHaveBeenCalled();
+      expect(result.id).toBe("sid-baru");
     });
   });
 });
