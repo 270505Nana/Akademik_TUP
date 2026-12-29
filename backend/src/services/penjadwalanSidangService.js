@@ -1425,6 +1425,7 @@ export const getUsersTerlibatSidang = async ({
       kodeDosen: null,
       nama: m.nama,
       email: m.email,
+      phone: m.phone || null,
       peran: m.peran, // "Mahasiswa"
       detailPeran: "Mahasiswa",
     })),
@@ -1435,6 +1436,7 @@ export const getUsersTerlibatSidang = async ({
       kodeDosen: d.kodeDosen,
       nama: d.nama,
       email: d.email,
+      phone: d.phone || null,
       peran: d.peran, // "Dosen"
       detailPeran: d.detailPeran, // "Dosen Pembimbing", "Dosen Penguji", atau keduanya
     })),

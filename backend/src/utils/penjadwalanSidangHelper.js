@@ -542,6 +542,7 @@ export const extractUsersTerlibatSidang = (jadwalList) => {
         kodeDosen: dosen.kodeDosen || "",
         nama: dosen.name || "",
         email: dosen.user?.email || "",
+        phone: dosen.user?.phone || "",
         roles: new Set([roleLabel]),
       });
     } else {
@@ -561,6 +562,7 @@ export const extractUsersTerlibatSidang = (jadwalList) => {
           nim: mhs.nim || "",
           nama: mhs.name || "",
           email: mhs.user?.email || "",
+          phone: mhs.user?.phone || "",
           peran: "Mahasiswa",
         });
       }
@@ -584,6 +586,7 @@ export const extractUsersTerlibatSidang = (jadwalList) => {
       kodeDosen: d.kodeDosen,
       nama: d.nama,
       email: d.email,
+      phone: d.phone,
       peran: "Dosen",
       detailPeran: Array.from(d.roles).join(", "),
     }))
@@ -598,12 +601,13 @@ export const extractUsersTerlibatSidang = (jadwalList) => {
 export const generateDataUserWorkbook = (mahasiswaList, dosenList) => {
   const workbook = new excel.Workbook();
 
-  // Sheet 1: Mahasiswa (NIM | Nama | Email)
+  // Sheet 1: Mahasiswa (NIM | Nama | Email | No. Telepon)
   const sheetMahasiswa = workbook.addWorksheet("Mahasiswa");
   sheetMahasiswa.columns = [
     { header: "NIM", key: "nim", width: 18 },
     { header: "Nama", key: "nama", width: 32 },
     { header: "Email", key: "email", width: 35 },
+    { header: "No. Telepon", key: "phone", width: 20 },
   ];
 
   mahasiswaList.forEach((mhs) => {
@@ -611,15 +615,17 @@ export const generateDataUserWorkbook = (mahasiswaList, dosenList) => {
       nim: mhs.nim,
       nama: mhs.nama,
       email: mhs.email,
+      phone: mhs.phone || "",
     });
   });
 
-  // Sheet 2: Dosen (Kode Dosen | Nama Dosen | Email)
+  // Sheet 2: Dosen (Kode Dosen | Nama Dosen | Email | No. Telepon)
   const sheetDosen = workbook.addWorksheet("Dosen");
   sheetDosen.columns = [
     { header: "Kode Dosen", key: "kodeDosen", width: 15 },
     { header: "Nama Dosen", key: "namaDosen", width: 35 },
     { header: "Email", key: "email", width: 35 },
+    { header: "No. Telepon", key: "phone", width: 20 },
   ];
 
   dosenList.forEach((dosen) => {
@@ -627,6 +633,7 @@ export const generateDataUserWorkbook = (mahasiswaList, dosenList) => {
       kodeDosen: dosen.kodeDosen,
       namaDosen: dosen.nama,
       email: dosen.email,
+      phone: dosen.phone || "",
     });
   });
 

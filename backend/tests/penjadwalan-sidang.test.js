@@ -1368,4 +1368,69 @@ describe("Penjadwalan Sidang - Skema Capstone & Validasi Konflik", () => {
       expect(result.dosenPenguji2Id).toBe("p2");
     });
   });
+
+  describe("Export Data User Sidang (No. Telepon)", () => {
+    it("extractUsersTerlibatSidang dan generateDataUserWorkbook menyertakan kolom No. Telepon pada sheet Mahasiswa dan Dosen", async () => {
+      const {
+        extractUsersTerlibatSidang,
+        generateDataUserWorkbook,
+      } = await import("../src/utils/penjadwalanSidangHelper.js");
+
+      const jadwalList = [
+        {
+          mahasiswa: {
+            id: "m1",
+            userId: "u-m1",
+            nim: "1202200001",
+            name: "Andi",
+            user: { email: "andi@student.ac.id", phone: "081234567890" },
+          },
+          dosenPembimbing1: {
+            id: "d1",
+            userId: "u-d1",
+            kodeDosen: "ABC",
+            name: "Dr. Budi",
+            user: { email: "budi@dosen.ac.id", phone: "089876543210" },
+          },
+          dosenPembimbing2: null,
+          dosenPenguji1: null,
+          dosenPenguji2: null,
+        },
+      ];
+
+      const { mahasiswaList, dosenList } = extractUsersTerlibatSidang(jadwalList);
+      expect(mahasiswaList[0].phone).toBe("081234567890");
+      expect(dosenList[0].phone).toBe("089876543210");
+
+      const workbook = generateDataUserWorkbook(mahasiswaList, dosenList);
+      const sheetMhs = workbook.getWorksheet("Mahasiswa");
+      const sheetDosen = workbook.getWorksheet("Dosen");
+
+      expect(sheetMhs.getRow(1).values.slice(1)).toEqual([
+        "NIM",
+        "Nama",
+        "Email",
+        "No. Telepon",
+      ]);
+      expect(sheetMhs.getRow(2).values.slice(1)).toEqual([
+        "1202200001",
+        "Andi",
+        "andi@student.ac.id",
+        "081234567890",
+      ]);
+
+      expect(sheetDosen.getRow(1).values.slice(1)).toEqual([
+        "Kode Dosen",
+        "Nama Dosen",
+        "Email",
+        "No. Telepon",
+      ]);
+      expect(sheetDosen.getRow(2).values.slice(1)).toEqual([
+        "ABC",
+        "Dr. Budi",
+        "budi@dosen.ac.id",
+        "089876543210",
+      ]);
+    });
+  });
 });
