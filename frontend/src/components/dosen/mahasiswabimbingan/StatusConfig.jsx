@@ -76,4 +76,4 @@ export const STATUS_CONFIG = {
     color: '#15803D',
     border: '#BBF7D0',
   },
-};
+}
